@@ -13,6 +13,10 @@ const segmentador = typeof Intl !== 'undefined' && Intl.Segmenter
   ? new Intl.Segmenter('pt-BR', { granularity: 'grapheme' })
   : null;
 
+export function hojeSaoPaulo() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+}
+
 export function dataCurta(data) {
   return formatoData.format(new Date(`${data}T00:00:00Z`));
 }
@@ -45,7 +49,7 @@ function resumirTexto(texto, limite = 160) {
 
 function AcaoInscricao({ item, usuario, ocupadoId, aoInscrever, aoNavegar }) {
   const lotada = item.vagasDisponiveis <= 0 || item.status === 'LOTADA';
-  const hoje = new Date().toLocaleDateString('sv-SE');
+  const hoje = hojeSaoPaulo();
   const encerrada = item.inicio < hoje || item.status === 'CANCELADA';
 
   if (encerrada) {

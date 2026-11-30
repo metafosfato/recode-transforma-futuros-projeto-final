@@ -7,6 +7,9 @@ const raiz = path.resolve(import.meta.dirname, '..');
 const css = fs.readFileSync(path.join(raiz, 'frontend/src/estilos.css'), 'utf8');
 const html = fs.readFileSync(path.join(raiz, 'frontend/index.html'), 'utf8');
 const catalogo = fs.readFileSync(path.join(raiz, 'frontend/src/Catalogo.jsx'), 'utf8');
+const apiFonte = fs.readFileSync(path.join(raiz, 'frontend/src/api.js'), 'utf8');
+const authFonte = fs.readFileSync(path.join(raiz, 'frontend/src/Auth.jsx'), 'utf8');
+const gestaoFonte = fs.readFileSync(path.join(raiz, 'frontend/src/Gestao.jsx'), 'utf8');
 
 test('regras de CSS mobile-native, movimento e proteção contra overflow', () => {
   const inicioHoverMedia = css.indexOf('@media (hover: hover) and (pointer: fine)');
@@ -49,4 +52,21 @@ test('build de produção exclui toggle e fixtures dev-only', () => {
     assert.equal(conteudo.includes('Dataset de teste dev'), false, 'Bundle de produção não pode incluir toggle dev');
     assert.equal(conteudo.includes('Worst case'), false, 'Bundle de produção não pode incluir fixtures dev');
   }
+});
+
+test('alinhamento do frontend com Retry-After, 401, SUSPENSA somente leitura e fuso America/Sao_Paulo', () => {
+  assert.match(apiFonte, /retry-after/);
+  assert.match(apiFonte, /erro\.retryAfter/);
+  assert.match(apiFonte, /registrarTratadorSessaoExpirada/);
+  assert.match(apiFonte, /recurso !== 'auth\/login'/);
+
+  assert.match(authFonte, /falha\.status === 429 && falha\.retryAfter/);
+  assert.match(authFonte, /contagem-regressiva/);
+  assert.match(css, /\.contagem-regressiva\s*\{[^}]*font-variant-numeric:\s*tabular-nums;/s);
+
+  assert.match(gestaoFonte, /somenteLeitura/);
+  assert.match(gestaoFonte, /errosServidor/);
+  assert.match(gestaoFonte, /hojeSaoPaulo/);
+
+  assert.match(catalogo, /timeZone:\s*'America\/Sao_Paulo'/);
 });

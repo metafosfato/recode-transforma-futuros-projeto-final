@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api } from './api';
+import { api, registrarTratadorSessaoExpirada } from './api';
 import { Cadastro, Entrar } from './Auth';
-import { Catalogo, DetalheTurma } from './Catalogo';
+import { Catalogo, DetalheTurma, hojeSaoPaulo } from './Catalogo';
 import { FIXTURES_DEV } from './devFixtures';
 import { Gestao } from './Gestao';
 import { MinhasInscricoes } from './MinhasInscricoes';
@@ -52,7 +52,7 @@ function interpretarRota(urlTexto) {
 function achatarFixturesParaCatalogo(dados) {
   const formacoes = new Map(dados.formacoes.map(f => [f.id, f]));
   const organizacoes = new Map(dados.organizacoes.map(o => [o.id, o]));
-  const hoje = new Date().toLocaleDateString('sv-SE');
+  const hoje = hojeSaoPaulo();
 
   return dados.turmas.flatMap(turma => {
     const formacao = formacoes.get(turma.formacaoId);
@@ -145,6 +145,7 @@ function App() {
   const [modoDev, setModoDev] = useState(lerModoDev);
   const [usuario, setUsuario] = useState(null);
   const [sessaoPronta, setSessaoPronta] = useState(false);
+  const [avisoAuth, setAvisoAuth] = useState('');
 
   const [filtros, setFiltros] = useState({ q: '', area: '', modalidade: '' });
   const [catalogoEstado, setCatalogoEstado] = useState({ itens: [], areas: [], total: 0, page: 0 });
@@ -164,6 +165,10 @@ function App() {
 
   const conteudoRef = useRef(null);
   const trocouRotaRef = useRef(false);
+  const usuarioRef = useRef(usuario);
+  const rotaTextoRef = useRef(rotaTexto);
+  usuarioRef.current = usuario;
+  rotaTextoRef.current = rotaTexto;
   const emFixture = import.meta.env.DEV && modoDev !== 'demo';
   const rota = useMemo(() => interpretarRota(rotaTexto), [rotaTexto]);
 
@@ -172,6 +177,9 @@ function App() {
     if (emFixture) {
       url.searchParams.set('data', modoDev);
     }
+    if (!url.pathname.startsWith('/entrar')) {
+      setAvisoAuth('');
+    }
     const proximo = `${url.pathname}${url.search}`;
     if (proximo !== rotaTexto) {
       trocouRotaRef.current = true;
@@ -179,6 +187,22 @@ function App() {
       setRotaTexto(proximo);
     }
   }, [emFixture, modoDev, rotaTexto]);
+
+  useEffect(() => {
+    registrarTratadorSessaoExpirada(() => {
+      if (emFixture || !usuarioRef.current) return;
+      setUsuario(null);
+      setDadosGestao(vazio);
+      setAvisoCatalogo('');
+      setAvisoAuth('Sua sessão expirou. Entre novamente para continuar.');
+      const atual = rotaTextoRef.current;
+      const { pagina } = interpretarRota(atual);
+      if (pagina !== 'entrar' && pagina !== 'cadastro') {
+        navegar(`/entrar?voltar=${encodeURIComponent(atual)}`);
+      }
+    });
+    return () => registrarTratadorSessaoExpirada(null);
+  }, [emFixture, navegar]);
 
   useEffect(() => {
     const aoPop = () => {
@@ -291,6 +315,7 @@ function App() {
   }
 
   function aoAutenticar(novoUsuario, voltarPara) {
+    setAvisoAuth('');
     setUsuario(novoUsuario);
     setAvisoCatalogo('');
     if (voltarPara && voltarPara.startsWith('/')) {
@@ -340,6 +365,27 @@ function App() {
     }
   }
 
+  const sincronizarAposProibido = useCallback(async () => {
+    if (emFixture) return;
+    try {
+      const res = await api('auth/me');
+      const atualizado = res.autenticado ? res.usuario : null;
+      setUsuario(atualizado);
+      if (atualizado && (atualizado.papel === 'ADMIN' || atualizado.papel === 'ORGANIZACAO')) {
+        const [organizacoes, formacoes, turmas] = await Promise.all([
+          api('organizacoes'),
+          api('formacoes'),
+          api('turmas'),
+        ]);
+        setDadosGestao({ organizacoes, formacoes, turmas });
+      } else {
+        setDadosGestao(vazio);
+      }
+    } catch {
+      // Preserva a mensagem original de 403 se a sincronização falhar.
+    }
+  }, [emFixture]);
+
   async function salvar(recurso, item, id) {
     if (emFixture) {
       setDadosSimulados(atual => {
@@ -353,17 +399,22 @@ function App() {
       });
       return;
     }
-    let salvo;
-    if (id) {
-      await api(`${recurso}/${id}`, { metodo: 'PUT', dados: item });
-      salvo = await api(`${recurso}/${id}`);
-    } else {
-      salvo = await api(recurso, { metodo: 'POST', dados: item });
+    try {
+      let salvo;
+      if (id) {
+        await api(`${recurso}/${id}`, { metodo: 'PUT', dados: item });
+        salvo = await api(`${recurso}/${id}`);
+      } else {
+        salvo = await api(recurso, { metodo: 'POST', dados: item });
+      }
+      setDadosGestao(atual => ({
+        ...atual,
+        [recurso]: id ? atual[recurso].map(linha => (linha.id === id ? salvo : linha)) : [...atual[recurso], salvo],
+      }));
+    } catch (erro) {
+      if (erro.status === 403) void sincronizarAposProibido();
+      throw erro;
     }
-    setDadosGestao(atual => ({
-      ...atual,
-      [recurso]: id ? atual[recurso].map(linha => (linha.id === id ? salvo : linha)) : [...atual[recurso], salvo],
-    }));
   }
 
   async function excluir(recurso, id) {
@@ -374,11 +425,16 @@ function App() {
       }));
       return;
     }
-    await api(`${recurso}/${id}`, { metodo: 'DELETE' });
-    setDadosGestao(atual => ({
-      ...atual,
-      [recurso]: atual[recurso].filter(linha => linha.id !== id),
-    }));
+    try {
+      await api(`${recurso}/${id}`, { metodo: 'DELETE' });
+      setDadosGestao(atual => ({
+        ...atual,
+        [recurso]: atual[recurso].filter(linha => linha.id !== id),
+      }));
+    } catch (erro) {
+      if (erro.status === 403) void sincronizarAposProibido();
+      throw erro;
+    }
   }
 
   async function alterarStatusOrganizacao(id, status) {
@@ -389,16 +445,26 @@ function App() {
       }));
       return;
     }
-    await api(`organizacoes/${id}/status`, { metodo: 'PATCH', dados: { status } });
-    setDadosGestao(atual => ({
-      ...atual,
-      organizacoes: atual.organizacoes.map(o => (o.id === id ? { ...o, status } : o)),
-    }));
+    try {
+      await api(`organizacoes/${id}/status`, { metodo: 'PATCH', dados: { status } });
+      setDadosGestao(atual => ({
+        ...atual,
+        organizacoes: atual.organizacoes.map(o => (o.id === id ? { ...o, status } : o)),
+      }));
+    } catch (erro) {
+      if (erro.status === 403) void sincronizarAposProibido();
+      throw erro;
+    }
   }
 
   async function carregarInscritos(turmaId) {
     if (emFixture) return [];
-    return api(`turmas/${turmaId}/inscricoes`);
+    try {
+      return await api(`turmas/${turmaId}/inscricoes`);
+    } catch (erro) {
+      if (erro.status === 403) void sincronizarAposProibido();
+      throw erro;
+    }
   }
 
   const dadosFixtureCatalogo = useMemo(() => {
@@ -434,7 +500,7 @@ function App() {
     }
 
     if (rota.pagina === 'entrar') {
-      return <Entrar voltarPara={rota.voltar} aoAutenticar={aoAutenticar} aoNavegar={navegar} />;
+      return <Entrar voltarPara={rota.voltar} avisoSessao={avisoAuth} aoAutenticar={aoAutenticar} aoNavegar={navegar} />;
     }
 
     if (rota.pagina === 'cadastro') {
@@ -462,6 +528,7 @@ function App() {
         return (
           <Entrar
             voltarPara="/minhas-inscricoes"
+            avisoSessao={avisoAuth}
             aoAutenticar={aoAutenticar}
             aoNavegar={navegar}
           />
@@ -501,7 +568,7 @@ function App() {
         );
       }
       if (!usuario) {
-        return <Entrar voltarPara="/gestao" aoAutenticar={aoAutenticar} aoNavegar={navegar} />;
+        return <Entrar voltarPara="/gestao" avisoSessao={avisoAuth} aoAutenticar={aoAutenticar} aoNavegar={navegar} />;
       }
       if (usuario.papel !== 'ADMIN' && usuario.papel !== 'ORGANIZACAO') {
         return (

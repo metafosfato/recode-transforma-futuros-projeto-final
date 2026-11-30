@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { dataCurta, modalidades, numeroCurto } from './Catalogo';
+import { dataCurta, hojeSaoPaulo, modalidades, numeroCurto } from './Catalogo';
 
 const TAMANHO_LOTE_TABELA = 25;
 
@@ -151,7 +151,7 @@ function Campo({
   const { id, rotulo, fonte, texto, opcoes, type = 'text', required = true, apenasLeituraOrg, ...limites } = campo;
   const inputId = `campo-${id}`;
   const erroId = `erro-${id}`;
-  const hoje = new Date().toLocaleDateString('sv-SE');
+  const hoje = hojeSaoPaulo();
   const inicioPassado = id === 'inicio' && Boolean(inicioValor) && inicioValor < hoje;
   const precisaLocal = id === 'localAula' && (modalidadeValor === 'PRESENCIAL' || modalidadeValor === 'HIBRIDA');
 
@@ -243,7 +243,7 @@ function Campo({
   );
 }
 
-function Editor({ tipo, recurso, atual, dados, usuario, ocupado, onSave, onCancel }) {
+function Editor({ tipo, recurso, atual, dados, usuario, ocupado, errosServidor, onSave, onCancel }) {
   const formRef = useRef(null);
   const [errosCampo, setErrosCampo] = useState({});
   const [inicioValor, setInicioValor] = useState(atual.inicio ?? '');
@@ -253,6 +253,15 @@ function Editor({ tipo, recurso, atual, dados, usuario, ocupado, onSave, onCance
     const primeiro = formRef.current?.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
     primeiro?.focus();
   }, []);
+
+  useEffect(() => {
+    if (!errosServidor || Object.keys(errosServidor).length === 0) return;
+    setErrosCampo(errosServidor);
+    const primeiroInvalido = recurso.campos.find(campo => errosServidor[campo.id]);
+    if (primeiroInvalido) {
+      formRef.current?.querySelector(`#campo-${primeiroInvalido.id}`)?.focus();
+    }
+  }, [errosServidor, recurso]);
 
   function limparErro(campoId) {
     setErrosCampo(anterior => {
@@ -356,6 +365,7 @@ export function Gestao({
   const [edicao, setEdicao] = useState(null);
   const [exclusao, setExclusao] = useState(null);
   const [painelInscritos, setPainelInscritos] = useState(null);
+  const [errosServidor, setErrosServidor] = useState(null);
   const [ocupado, setOcupado] = useState(false);
   const [mensagem, setMensagem] = useState('');
   const [erro, setErro] = useState('');
@@ -376,6 +386,16 @@ export function Gestao({
   );
 
   const minhaOrg = !ehAdmin && dados.organizacoes.length > 0 ? dados.organizacoes[0] : null;
+  const somenteLeitura = !ehAdmin && minhaOrg?.status === 'SUSPENSA';
+
+  useEffect(() => {
+    if (somenteLeitura) {
+      setEdicao(null);
+      setExclusao(null);
+      setPainelInscritos(null);
+      setErrosServidor(null);
+    }
+  }, [somenteLeitura]);
 
   useEffect(() => {
     setLimiteTabela(TAMANHO_LOTE_TABELA);
@@ -411,6 +431,7 @@ export function Gestao({
   function limparAvisos() {
     setMensagem('');
     setErro('');
+    setErrosServidor(null);
   }
 
   function restaurarFocoGatilho() {
@@ -443,6 +464,7 @@ export function Gestao({
       setMensagem(id ? 'Alterações salvas.' : 'Registro criado.');
     } catch (falha) {
       setErro(falha.message);
+      if (falha.campos) setErrosServidor(falha.campos);
     } finally {
       setOcupado(false);
     }
@@ -531,8 +553,8 @@ export function Gestao({
       {minhaOrg && minhaOrg.status !== 'APROVADA' && (
         <p className="aviso" role="status">
           {minhaOrg.status === 'PENDENTE'
-            ? 'Sua organização está aguardando aprovação da coordenação. Você já pode cadastrar formações e turmas.'
-            : 'Sua organização está temporariamente suspensa e não aparece no catálogo público.'}
+            ? 'Sua organização está aguardando aprovação da coordenação. Você já pode cadastrar rascunhos de formações e turmas, mas eles só aparecem no catálogo público após aprovação.'
+            : 'Sua organização está temporariamente suspensa. O painel está em modo somente leitura, sem alterações de cadastro nem acesso à lista de inscritos, e suas turmas não aparecem no catálogo público.'}
         </p>
       )}
 
@@ -562,7 +584,7 @@ export function Gestao({
 
       <div className="secao-cabecalho">
         <h2>{!ehAdmin && tipo === 'organizacoes' ? 'Dados da organização' : recurso.plural}</h2>
-        {(ehAdmin || tipo !== 'organizacoes') && (
+        {!somenteLeitura && (ehAdmin || tipo !== 'organizacoes') && (
           <button
             ref={novoBotaoRef}
             type="button"
@@ -582,7 +604,7 @@ export function Gestao({
         )}
       </div>
 
-      {faltando && (
+      {faltando && !somenteLeitura && (
         <div id="aviso-prerequisito" className="aviso-prerequisito">
           <p>Cadastre uma {faltando.rotulo.toLocaleLowerCase('pt-BR')} para continuar.</p>
           <button type="button" onClick={() => abrirCadastroPai(faltando.fonte)}>
@@ -607,6 +629,7 @@ export function Gestao({
           dados={dados}
           usuario={usuario}
           ocupado={ocupado}
+          errosServidor={errosServidor}
           onSave={editarOuCriar}
           onCancel={cancelarEdicao}
         />
@@ -710,7 +733,7 @@ export function Gestao({
               <thead>
                 <tr>
                   {colunasVisiveis.map(campo => <th key={campo.id} scope="col">{campo.rotulo}</th>)}
-                  <th scope="col">Ações</th>
+                  {!somenteLeitura && <th scope="col">Ações</th>}
                 </tr>
               </thead>
               <tbody>
@@ -727,69 +750,71 @@ export function Gestao({
                           {rotuloCampo(campo, linha, dados, repetidos)}
                         </td>
                       ))}
-                      <td className="botoes acoes" data-rotulo="Ações">
-                        {ehAdmin && tipo === 'organizacoes' && linha.status !== 'APROVADA' && (
-                          <button
-                            type="button"
-                            className="primario"
-                            disabled={ocupado}
-                            aria-label={`Aprovar ${rotulo}`}
-                            onClick={() => moderarOrganizacao(linha, 'APROVADA')}
-                          >
-                            Aprovar
-                          </button>
-                        )}
-                        {ehAdmin && tipo === 'organizacoes' && linha.status === 'APROVADA' && (
-                          <button
-                            type="button"
-                            disabled={ocupado}
-                            aria-label={`Suspender ${rotulo}`}
-                            onClick={() => moderarOrganizacao(linha, 'SUSPENSA')}
-                          >
-                            Suspender
-                          </button>
-                        )}
-                        {tipo === 'turmas' && (
-                          <button
-                            type="button"
-                            disabled={ocupado}
-                            aria-label={`Ver inscritos de ${rotulo}`}
-                            onClick={event => abrirInscritos(linha, event)}
-                          >
-                            Inscritos
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={ocupado}
-                          aria-label={`Editar ${rotulo}`}
-                          onClick={event => {
-                            gatilhoRef.current = event.currentTarget;
-                            limparAvisos();
-                            setExclusao(null);
-                            setPainelInscritos(null);
-                            setEdicao(linha);
-                          }}
-                        >
-                          Editar
-                        </button>
-                        {(ehAdmin || tipo !== 'organizacoes') && (
+                      {!somenteLeitura && (
+                        <td className="botoes acoes" data-rotulo="Ações">
+                          {ehAdmin && tipo === 'organizacoes' && linha.status !== 'APROVADA' && (
+                            <button
+                              type="button"
+                              className="primario"
+                              disabled={ocupado}
+                              aria-label={`Aprovar ${rotulo}`}
+                              onClick={() => moderarOrganizacao(linha, 'APROVADA')}
+                            >
+                              Aprovar
+                            </button>
+                          )}
+                          {ehAdmin && tipo === 'organizacoes' && linha.status === 'APROVADA' && (
+                            <button
+                              type="button"
+                              disabled={ocupado}
+                              aria-label={`Suspender ${rotulo}`}
+                              onClick={() => moderarOrganizacao(linha, 'SUSPENSA')}
+                            >
+                              Suspender
+                            </button>
+                          )}
+                          {tipo === 'turmas' && (
+                            <button
+                              type="button"
+                              disabled={ocupado}
+                              aria-label={`Ver inscritos de ${rotulo}`}
+                              onClick={event => abrirInscritos(linha, event)}
+                            >
+                              Inscritos
+                            </button>
+                          )}
                           <button
                             type="button"
                             disabled={ocupado}
-                            aria-label={`Excluir ${rotulo}`}
+                            aria-label={`Editar ${rotulo}`}
                             onClick={event => {
                               gatilhoRef.current = event.currentTarget;
                               limparAvisos();
-                              setEdicao(null);
+                              setExclusao(null);
                               setPainelInscritos(null);
-                              setExclusao(linha);
+                              setEdicao(linha);
                             }}
                           >
-                            Excluir
+                            Editar
                           </button>
-                        )}
-                      </td>
+                          {(ehAdmin || tipo !== 'organizacoes') && (
+                            <button
+                              type="button"
+                              disabled={ocupado}
+                              aria-label={`Excluir ${rotulo}`}
+                              onClick={event => {
+                                gatilhoRef.current = event.currentTarget;
+                                limparAvisos();
+                                setEdicao(null);
+                                setPainelInscritos(null);
+                                setExclusao(linha);
+                              }}
+                            >
+                              Excluir
+                            </button>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

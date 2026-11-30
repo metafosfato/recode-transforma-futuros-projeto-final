@@ -1,14 +1,55 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 
 const padraoEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function Entrar({ voltarPara, aoAutenticar, aoNavegar }) {
+function formatarEsperaCurta(segundos) {
+  if (segundos >= 60) {
+    const min = Math.floor(segundos / 60);
+    const seg = segundos % 60;
+    return `${min}m ${String(seg).padStart(2, '0')}s`;
+  }
+  return `${segundos}s`;
+}
+
+function formatarEsperaExtenso(segundos) {
+  if (segundos >= 60) {
+    const min = Math.ceil(segundos / 60);
+    return min === 1 ? '1 minuto' : `${min} minutos`;
+  }
+  return segundos === 1 ? '1 segundo' : `${segundos} segundos`;
+}
+
+function useContagemRegressiva() {
+  const [segundosRestantes, setSegundosRestantes] = useState(0);
+  const ativo = segundosRestantes > 0;
+
+  useEffect(() => {
+    if (!ativo) return undefined;
+    const id = setInterval(() => {
+      setSegundosRestantes(atual => (atual <= 1 ? 0 : atual - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [ativo]);
+
+  const iniciar = useCallback((segundos) => {
+    setSegundosRestantes(Math.max(1, Math.ceil(segundos)));
+  }, []);
+
+  const limpar = useCallback(() => {
+    setSegundosRestantes(0);
+  }, []);
+
+  return { segundosRestantes, iniciar, limpar };
+}
+
+export function Entrar({ voltarPara, avisoSessao, aoAutenticar, aoNavegar }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const { segundosRestantes, iniciar, limpar } = useContagemRegressiva();
   const emailRef = useRef(null);
 
   useEffect(() => {
@@ -17,6 +58,7 @@ export function Entrar({ voltarPara, aoAutenticar, aoNavegar }) {
 
   async function enviar(event) {
     event.preventDefault();
+    if (segundosRestantes > 0) return;
     setErroGeral('');
     const novosErros = {};
     const emailLimpo = email.trim();
@@ -43,7 +85,14 @@ export function Entrar({ voltarPara, aoAutenticar, aoNavegar }) {
       });
       aoAutenticar(resposta.usuario, voltarPara);
     } catch (falha) {
-      setErroGeral(falha.message);
+      if (falha.status === 429 && falha.retryAfter) {
+        iniciar(falha.retryAfter);
+        setErroGeral(
+          `Muitas tentativas de login. Aguarde ${formatarEsperaExtenso(falha.retryAfter)} ou revise o e-mail informado.`
+        );
+      } else {
+        setErroGeral(falha.message);
+      }
       if (falha.campos) setErros(falha.campos);
     } finally {
       setOcupado(false);
@@ -57,6 +106,12 @@ export function Entrar({ voltarPara, aoAutenticar, aoNavegar }) {
         <p className="auth-subtitulo">
           Acesse sua conta para acompanhar inscrições ou gerenciar as turmas da sua organização.
         </p>
+
+        {avisoSessao && !erroGeral && (
+          <p className="aviso" role="status">
+            {avisoSessao}
+          </p>
+        )}
 
         {erroGeral && (
           <p className="aviso erro" role="alert">
@@ -82,6 +137,10 @@ export function Entrar({ voltarPara, aoAutenticar, aoNavegar }) {
                 onChange={e => {
                   setEmail(e.target.value);
                   setErros(prev => ({ ...prev, email: '' }));
+                  if (segundosRestantes > 0) {
+                    limpar();
+                    setErroGeral('');
+                  }
                 }}
               />
               {erros.email && <span id="erro-entrar-email" className="erro-campo">{erros.email}</span>}
@@ -106,8 +165,12 @@ export function Entrar({ voltarPara, aoAutenticar, aoNavegar }) {
             </div>
 
             <div className="botoes">
-              <button type="submit" className="primario">
-                {ocupado ? 'Entrando…' : 'Entrar'}
+              <button type="submit" className="primario" disabled={ocupado || segundosRestantes > 0}>
+                {ocupado
+                  ? 'Entrando…'
+                  : segundosRestantes > 0
+                    ? <span className="contagem-regressiva">Aguarde {formatarEsperaCurta(segundosRestantes)}</span>
+                    : 'Entrar'}
               </button>
               <a
                 className="botao"
@@ -138,6 +201,7 @@ export function Cadastro({ voltarPara, aoAutenticar, aoNavegar }) {
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const { segundosRestantes, iniciar } = useContagemRegressiva();
   const nomeRef = useRef(null);
 
   useEffect(() => {
@@ -155,6 +219,7 @@ export function Cadastro({ voltarPara, aoAutenticar, aoNavegar }) {
 
   async function enviar(event) {
     event.preventDefault();
+    if (segundosRestantes > 0) return;
     setErroGeral('');
     const novos = {};
 
@@ -191,7 +256,14 @@ export function Cadastro({ voltarPara, aoAutenticar, aoNavegar }) {
       });
       aoAutenticar(resposta.usuario, voltarPara);
     } catch (falha) {
-      setErroGeral(falha.message);
+      if (falha.status === 429 && falha.retryAfter) {
+        iniciar(falha.retryAfter);
+        setErroGeral(
+          `Muitas tentativas de cadastro. Aguarde ${formatarEsperaExtenso(falha.retryAfter)} e tente novamente.`
+        );
+      } else {
+        setErroGeral(falha.message);
+      }
       if (falha.campos) setErros(falha.campos);
     } finally {
       setOcupado(false);
@@ -362,8 +434,12 @@ export function Cadastro({ voltarPara, aoAutenticar, aoNavegar }) {
             )}
 
             <div className="botoes">
-              <button type="submit" className="primario">
-                {ocupado ? 'Criando conta…' : 'Criar conta'}
+              <button type="submit" className="primario" disabled={ocupado || segundosRestantes > 0}>
+                {ocupado
+                  ? 'Criando conta…'
+                  : segundosRestantes > 0
+                    ? <span className="contagem-regressiva">Aguarde {formatarEsperaCurta(segundosRestantes)}</span>
+                    : 'Criar conta'}
               </button>
               <a
                 className="botao"

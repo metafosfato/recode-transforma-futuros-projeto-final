@@ -1,3 +1,9 @@
+let aoExpirarSessao = null;
+
+export function registrarTratadorSessaoExpirada(tratador) {
+  aoExpirarSessao = typeof tratador === 'function' ? tratador : null;
+}
+
 export async function api(recurso, { metodo = 'GET', dados } = {}) {
   const headers = {};
   if (metodo !== 'GET') {
@@ -16,6 +22,17 @@ export async function api(recurso, { metodo = 'GET', dados } = {}) {
     const erro = new Error(corpo?.mensagem ?? 'Não foi possível concluir a operação. Tente novamente.');
     erro.status = resposta.status;
     erro.campos = corpo?.campos ?? null;
+    const retryHeader = resposta.headers.get('retry-after');
+    const retrySegundos = retryHeader ? Number.parseInt(retryHeader, 10) : Number.NaN;
+    erro.retryAfter = Number.isFinite(retrySegundos) && retrySegundos > 0 ? retrySegundos : null;
+    if (
+      resposta.status === 401
+      && recurso !== 'auth/login'
+      && recurso !== 'auth/cadastro'
+      && recurso !== 'auth/me'
+    ) {
+      aoExpirarSessao?.();
+    }
     throw erro;
   }
   if (resposta.status !== 204) return resposta.json();

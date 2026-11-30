@@ -589,6 +589,7 @@ textarea::placeholder { color: var(--suave); opacity: 1; }
 .erro-campo { color: var(--perigo); font-size: .86rem; font-weight: 600; }
 .dica-campo { color: var(--suave); font-size: .86rem; font-weight: 500; }
 .dica-campo.alerta { color: var(--perigo); font-weight: 600; }
+.contagem-regressiva { font-variant-numeric: tabular-nums; }
 
 .confirmacao p { margin-bottom: .75rem; overflow-wrap: anywhere; }
 
