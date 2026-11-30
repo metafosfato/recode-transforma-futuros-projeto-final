@@ -386,7 +386,8 @@ export function Gestao({
   );
 
   const minhaOrg = !ehAdmin && dados.organizacoes.length > 0 ? dados.organizacoes[0] : null;
-  const somenteLeitura = !ehAdmin && minhaOrg?.status === 'SUSPENSA';
+  const situacaoOrg = minhaOrg?.status ?? usuario?.organizacaoStatus;
+  const somenteLeitura = !ehAdmin && situacaoOrg === 'SUSPENSA';
 
   useEffect(() => {
     if (somenteLeitura) {
@@ -550,9 +551,9 @@ export function Gestao({
         </p>
       </div>
 
-      {minhaOrg && minhaOrg.status !== 'APROVADA' && (
+      {!ehAdmin && (situacaoOrg === 'PENDENTE' || somenteLeitura) && (
         <p className="aviso" role="status">
-          {minhaOrg.status === 'PENDENTE'
+          {situacaoOrg === 'PENDENTE'
             ? 'Sua organização está aguardando aprovação da coordenação. Você já pode cadastrar rascunhos de formações e turmas, mas eles só aparecem no catálogo público após aprovação.'
             : 'Sua organização está temporariamente suspensa. O painel está em modo somente leitura, sem alterações de cadastro nem acesso à lista de inscritos, e suas turmas não aparecem no catálogo público.'}
         </p>

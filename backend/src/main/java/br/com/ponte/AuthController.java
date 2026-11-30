@@ -1,5 +1,6 @@
 package br.com.ponte;
 
+import br.com.ponte.LimitadorTaxaAuth.ResultadoLogin;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -116,7 +117,7 @@ public class AuthController {
     SessaoResponse login(@Valid @RequestBody LoginRequest dados, HttpServletRequest request, HttpServletResponse response) {
         String email = dados.email().strip().toLowerCase(Locale.ROOT);
         String ip = request.getRemoteAddr();
-        var espera = limitador.verificarLogin(ip, email);
+        var espera = limitador.reservarLogin(ip, email);
         if (espera.isPresent()) {
             throw new ErrosApi.LimiteTaxaException(
                     espera.getAsLong(),
@@ -124,32 +125,32 @@ public class AuthController {
             );
         }
 
-        UsuarioBanco usuario = jdbc.sql("""
-                SELECT u.id, u.nome, u.email, u.senha_hash, u.papel, u.organizacao_id, u.ativo,
-                       o.nome AS organizacao_nome, o.status AS organizacao_status
-                FROM usuarios u
-                LEFT JOIN organizacoes o ON o.id = u.organizacao_id
-                WHERE u.email = :email
-                """)
-                .param("email", email)
-                .query(UsuarioBanco.class)
-                .optional()
-                .orElse(null);
+        ResultadoLogin resultado = ResultadoLogin.ABORTADO;
+        try {
+            UsuarioBanco usuario = jdbc.sql("""
+                    SELECT u.id, u.nome, u.email, u.senha_hash, u.papel, u.organizacao_id, u.ativo,
+                           o.nome AS organizacao_nome, o.status AS organizacao_status
+                    FROM usuarios u
+                    LEFT JOIN organizacoes o ON o.id = u.organizacao_id
+                    WHERE u.email = :email
+                    """)
+                    .param("email", email)
+                    .query(UsuarioBanco.class)
+                    .optional()
+                    .orElse(null);
 
-        if (usuario == null || !usuario.ativo()) {
-            encoder.matches(dados.senha(), dummyHash);
-            limitador.registrarFalhaLogin(ip, email);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.");
+            boolean ativo = usuario != null && usuario.ativo();
+            boolean senhaConfere = encoder.matches(dados.senha(), ativo ? usuario.senhaHash() : dummyHash);
+            if (!ativo || !senhaConfere) {
+                resultado = ResultadoLogin.FALHA;
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.");
+            }
+            resultado = ResultadoLogin.SUCESSO;
+            autenticarSessao(usuario, request, response);
+            return new SessaoResponse(true, toPerfil(usuario));
+        } finally {
+            limitador.concluirLogin(ip, email, resultado);
         }
-
-        if (!encoder.matches(dados.senha(), usuario.senhaHash())) {
-            limitador.registrarFalhaLogin(ip, email);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.");
-        }
-
-        limitador.limparFalhasLogin(email);
-        autenticarSessao(usuario, request, response);
-        return new SessaoResponse(true, toPerfil(usuario));
     }
 
     @PostMapping("/cadastro")

@@ -86,6 +86,9 @@ test('regras de PENDENTE/SUSPENSA, corrida de vagas/e-mail, escape de LIKE e rat
   try {
     // 1. Organização PENDENTE pode gerenciar rascunhos fora do catálogo público
     await admin.chamar('organizacoes/1/status', 204, 'PATCH', { status: 'PENDENTE' });
+    await org.chamar('organizacoes/1', 204, 'PUT', { ...orgOriginal, status: 'APROVADA' });
+    const { dados: orgEditada } = await org.chamar('organizacoes/1', 200);
+    assert.equal(orgEditada.status, 'PENDENTE');
 
     const { dados: formacaoRascunho } = await org.chamar('formacoes', 201, 'POST', {
       organizacaoId: 1,

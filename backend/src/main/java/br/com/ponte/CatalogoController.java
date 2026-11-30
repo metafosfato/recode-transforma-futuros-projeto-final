@@ -26,6 +26,9 @@ import java.util.Map;
 @RestController
 @RequestMapping("/api")
 public class CatalogoController {
+    private static final String ORGANIZACAO_SOMENTE_LEITURA =
+            "Organizações suspensas ficam em modo somente leitura e não podem alterar cadastros.";
+
     private final JdbcClient jdbc;
 
     public CatalogoController(JdbcClient jdbc) {
@@ -119,24 +122,31 @@ public class CatalogoController {
 
     @PutMapping("/organizacoes/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
     void alterarOrganizacao(
             @PathVariable long id,
             @Valid @RequestBody Organizacao dados,
-            Authentication auth,
-            HttpServletRequest request
+            Authentication auth
     ) {
         UsuarioAutenticado usuario = usuario(auth);
-        if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO && !Long.valueOf(id).equals(usuario.organizacaoId())) {
-            throw proibido("Você só pode editar os dados da sua organização.");
+        if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
+            if (!Long.valueOf(id).equals(usuario.organizacaoId())) {
+                throw proibido("Você só pode editar os dados da sua organização.");
+            }
+            StatusOrganizacao status = jdbc.sql("SELECT status FROM organizacoes WHERE id = :id FOR UPDATE")
+                    .param("id", id)
+                    .query(StatusOrganizacao.class)
+                    .optional()
+                    .orElseThrow(CatalogoController::ausente);
+            if (status == StatusOrganizacao.SUSPENSA) {
+                throw proibido(ORGANIZACAO_SOMENTE_LEITURA);
+            }
         }
-        exigirOrganizacaoAtivaParaEscrita(usuario, request);
-        Organizacao atual = buscarOrganizacao(id);
-        StatusOrganizacao statusFinal = usuario.papel() == UsuarioAutenticado.Papel.ADMIN && dados.status() != null
-                ? dados.status()
-                : atual.status();
+        StatusOrganizacao statusFinal = usuario.papel() == UsuarioAutenticado.Papel.ADMIN ? dados.status() : null;
         alterar(jdbc.sql("""
                 UPDATE organizacoes
-                SET nome = :nome, cidade = :cidade, email = :email, telefone = :telefone, status = :status
+                SET nome = :nome, cidade = :cidade, email = :email, telefone = :telefone,
+                    status = COALESCE(:status, status)
                 WHERE id = :id
                 """).params(camposOrganizacao(dados, statusFinal)), id);
     }
@@ -430,7 +440,7 @@ public class CatalogoController {
                     .orElse(null);
         }
         if ("SUSPENSA".equals(status)) {
-            throw proibido("Organizações suspensas ficam em modo somente leitura e não podem alterar cadastros.");
+            throw proibido(ORGANIZACAO_SOMENTE_LEITURA);
         }
     }
 
@@ -493,7 +503,7 @@ public class CatalogoController {
         mapa.put("cidade", o.cidade().strip());
         mapa.put("email", o.email().strip());
         mapa.put("telefone", o.telefone() != null && !o.telefone().isBlank() ? o.telefone().strip() : null);
-        mapa.put("status", status.name());
+        mapa.put("status", status != null ? status.name() : null);
         return mapa;
     }
 

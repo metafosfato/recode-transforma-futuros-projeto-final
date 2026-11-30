@@ -5,7 +5,11 @@ import org.junit.jupiter.api.Test;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.OptionalLong;
 
+import static br.com.ponte.LimitadorTaxaAuth.ResultadoLogin.ABORTADO;
+import static br.com.ponte.LimitadorTaxaAuth.ResultadoLogin.FALHA;
+import static br.com.ponte.LimitadorTaxaAuth.ResultadoLogin.SUCESSO;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,21 +43,18 @@ class LimitadorTaxaAuthTest {
     }
 
     @Test
-    void bloqueiaAposCincoFalhasPorEmailELimpaNoSucesso() {
+    void bloqueiaAposCincoFalhasPorEmail() {
         var relogio = new RelogioMutavel(Instant.parse("2026-11-30T12:00:00Z"));
         var limitador = new LimitadorTaxaAuth(relogio, 5, 30, 10, 900, 1000);
 
         for (int i = 0; i < 5; i++) {
-            assertTrue(limitador.verificarLogin("10.0.0.1", "aluna@example.org").isEmpty());
-            limitador.registrarFalhaLogin("10.0.0.1", "aluna@example.org");
+            assertTrue(limitador.reservarLogin("10.0.0.1", "aluna@example.org").isEmpty());
+            limitador.concluirLogin("10.0.0.1", "aluna@example.org", FALHA);
         }
 
-        var espera = limitador.verificarLogin("10.0.0.2", "ALUNA@example.org");
+        var espera = limitador.reservarLogin("10.0.0.2", "ALUNA@example.org");
         assertTrue(espera.isPresent());
         assertEquals(900L, espera.getAsLong());
-
-        limitador.limparFalhasLogin("aluna@example.org");
-        assertTrue(limitador.verificarLogin("10.0.0.2", "aluna@example.org").isEmpty());
     }
 
     @Test
@@ -62,16 +63,48 @@ class LimitadorTaxaAuthTest {
         var limitador = new LimitadorTaxaAuth(relogio, 5, 3, 2, 60, 1000);
 
         for (int i = 0; i < 3; i++) {
-            assertTrue(limitador.verificarLogin("192.168.1.10", "user" + i + "@example.org").isEmpty());
-            limitador.registrarFalhaLogin("192.168.1.10", "user" + i + "@example.org");
+            String email = "user" + i + "@example.org";
+            assertTrue(limitador.reservarLogin("192.168.1.10", email).isEmpty());
+            limitador.concluirLogin("192.168.1.10", email, FALHA);
         }
 
-        var bloqueado = limitador.verificarLogin("192.168.1.10", "outro@example.org");
+        var bloqueado = limitador.reservarLogin("192.168.1.10", "outro@example.org");
         assertTrue(bloqueado.isPresent());
         assertEquals(60L, bloqueado.getAsLong());
 
         relogio.avancarSegundos(61);
-        assertTrue(limitador.verificarLogin("192.168.1.10", "outro@example.org").isEmpty());
+        assertTrue(limitador.reservarLogin("192.168.1.10", "outro@example.org").isEmpty());
+    }
+
+    @Test
+    void contabilizaVerificacoesEmAndamentoPorEmailEIp() {
+        var relogio = new RelogioMutavel(Instant.parse("2026-11-30T12:00:00Z"));
+        var limitador = new LimitadorTaxaAuth(relogio, 1, 1, 2, 60, 1000);
+
+        assertTrue(limitador.reservarLogin("10.0.0.1", "aluna@example.org").isEmpty());
+        assertEquals(OptionalLong.of(1), limitador.reservarLogin("10.0.0.2", "ALUNA@example.org"));
+        assertEquals(OptionalLong.of(1), limitador.reservarLogin("10.0.0.1", "outra@example.org"));
+
+        limitador.concluirLogin("10.0.0.1", "aluna@example.org", ABORTADO);
+        assertTrue(limitador.reservarLogin("10.0.0.1", "aluna@example.org").isEmpty());
+    }
+
+    @Test
+    void sucessoLimpaFalhasDoEmailEPreservaOutrasVerificacoesAtivas() {
+        var relogio = new RelogioMutavel(Instant.parse("2026-11-30T12:00:00Z"));
+        var limitador = new LimitadorTaxaAuth(relogio, 3, 1, 2, 60, 1000);
+        String email = "aluna@example.org";
+
+        assertTrue(limitador.reservarLogin("10.0.0.1", email).isEmpty());
+        limitador.concluirLogin("10.0.0.1", email, FALHA);
+        assertTrue(limitador.reservarLogin("10.0.0.2", email).isEmpty());
+        assertTrue(limitador.reservarLogin("10.0.0.3", email).isEmpty());
+        limitador.concluirLogin("10.0.0.2", email, SUCESSO);
+
+        assertEquals(OptionalLong.of(60), limitador.reservarLogin("10.0.0.1", email));
+        assertTrue(limitador.reservarLogin("10.0.0.2", email).isEmpty());
+        assertTrue(limitador.reservarLogin("10.0.0.4", email).isEmpty());
+        assertEquals(OptionalLong.of(1), limitador.reservarLogin("10.0.0.5", email));
     }
 
     @Test

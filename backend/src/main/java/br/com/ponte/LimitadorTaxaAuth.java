@@ -8,14 +8,16 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalLong;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 class LimitadorTaxaAuth {
+    enum ResultadoLogin { SUCESSO, FALHA, ABORTADO }
+
     private static final class Balde {
         final ArrayDeque<Instant> registros = new ArrayDeque<>();
         Instant ultimoAcesso = Instant.EPOCH;
@@ -27,7 +29,8 @@ class LimitadorTaxaAuth {
     private final int cadastroIpMax;
     private final Duration janela;
     private final int maxChaves;
-    private final ConcurrentHashMap<String, Balde> baldes = new ConcurrentHashMap<>();
+    private final Map<String, Balde> baldes = new HashMap<>();
+    private final Map<String, Integer> verificacoesEmAndamento = new HashMap<>();
 
     @Autowired
     LimitadorTaxaAuth(
@@ -46,70 +49,85 @@ class LimitadorTaxaAuth {
         this.maxChaves = Math.max(1, maxChaves);
     }
 
-    OptionalLong verificarLogin(String ip, String email) {
+    synchronized OptionalLong reservarLogin(String ip, String email) {
         Instant agora = clock.instant();
-        long esperaIp = consultarEspera(chaveLoginIp(ip), loginIpMax, agora);
-        long esperaEmail = consultarEspera(chaveLoginEmail(email), loginEmailMax, agora);
-        long maior = Math.max(esperaIp, esperaEmail);
-        return maior > 0 ? OptionalLong.of(maior) : OptionalLong.empty();
+        String chaveIp = chaveLoginIp(ip);
+        String chaveEmail = chaveLoginEmail(email);
+        long espera = Math.max(consultarEspera(chaveIp, loginIpMax, agora),
+                consultarEspera(chaveEmail, loginEmailMax, agora));
+        if (espera > 0) {
+            return OptionalLong.of(espera);
+        }
+        verificacoesEmAndamento.merge(chaveIp, 1, Integer::sum);
+        verificacoesEmAndamento.merge(chaveEmail, 1, Integer::sum);
+        return OptionalLong.empty();
     }
 
-    void registrarFalhaLogin(String ip, String email) {
-        Instant agora = clock.instant();
-        registrar(chaveLoginIp(ip), agora);
-        registrar(chaveLoginEmail(email), agora);
-    }
-
-    void limparFalhasLogin(String email) {
-        baldes.remove(chaveLoginEmail(email));
-    }
-
-    OptionalLong consumirCadastro(String ip) {
-        Instant agora = clock.instant();
-        String chave = "cadastro:ip:" + normalizar(ip);
-        garantirCapacidade(agora);
-        Balde balde = baldes.computeIfAbsent(chave, k -> new Balde());
-        synchronized (balde) {
-            expirar(balde, agora);
-            if (balde.registros.size() >= cadastroIpMax) {
-                return OptionalLong.of(calcularEspera(balde, agora));
-            }
-            balde.registros.addLast(agora);
-            balde.ultimoAcesso = agora;
-            return OptionalLong.empty();
+    synchronized void concluirLogin(String ip, String email, ResultadoLogin resultado) {
+        String chaveIp = chaveLoginIp(ip);
+        String chaveEmail = chaveLoginEmail(email);
+        liberarVerificacao(chaveIp);
+        liberarVerificacao(chaveEmail);
+        if (resultado == ResultadoLogin.FALHA) {
+            Instant agora = clock.instant();
+            registrar(chaveIp, agora);
+            registrar(chaveEmail, agora);
+        } else if (resultado == ResultadoLogin.SUCESSO) {
+            baldes.remove(chaveEmail);
         }
     }
 
-    int totalChavesAtivas() {
+    private void liberarVerificacao(String chave) {
+        verificacoesEmAndamento.computeIfPresent(chave, (k, total) -> total == 1 ? null : total - 1);
+    }
+
+    synchronized OptionalLong consumirCadastro(String ip) {
+        Instant agora = clock.instant();
+        String chave = "cadastro:ip:" + normalizar(ip);
+        Balde balde = obterBalde(chave, agora);
+        if (balde.registros.size() >= cadastroIpMax) {
+            return OptionalLong.of(calcularEspera(balde, agora));
+        }
+        balde.registros.addLast(agora);
+        balde.ultimoAcesso = agora;
+        return OptionalLong.empty();
+    }
+
+    synchronized int totalChavesAtivas() {
         return baldes.size();
     }
 
     private long consultarEspera(String chave, int limite, Instant agora) {
         Balde balde = baldes.get(chave);
-        if (balde == null) {
-            return 0L;
-        }
-        synchronized (balde) {
+        int falhas = 0;
+        if (balde != null) {
             expirar(balde, agora);
-            if (balde.registros.isEmpty()) {
-                baldes.remove(chave, balde);
-                return 0L;
-            }
-            if (balde.registros.size() >= limite) {
+            falhas = balde.registros.size();
+            if (falhas >= limite) {
                 return calcularEspera(balde, agora);
             }
-            return 0L;
+            if (falhas == 0) {
+                baldes.remove(chave);
+            }
         }
+        return falhas + verificacoesEmAndamento.getOrDefault(chave, 0) >= limite ? 1L : 0L;
     }
 
     private void registrar(String chave, Instant agora) {
-        garantirCapacidade(agora);
-        Balde balde = baldes.computeIfAbsent(chave, k -> new Balde());
-        synchronized (balde) {
-            expirar(balde, agora);
-            balde.registros.addLast(agora);
-            balde.ultimoAcesso = agora;
+        Balde balde = obterBalde(chave, agora);
+        balde.registros.addLast(agora);
+        balde.ultimoAcesso = agora;
+    }
+
+    private Balde obterBalde(String chave, Instant agora) {
+        Balde balde = baldes.get(chave);
+        if (balde == null) {
+            garantirCapacidade(agora);
+            balde = new Balde();
+            baldes.put(chave, balde);
         }
+        expirar(balde, agora);
+        return balde;
     }
 
     private void garantirCapacidade(Instant agora) {
@@ -123,16 +141,14 @@ class LimitadorTaxaAuth {
         while (it.hasNext()) {
             Map.Entry<String, Balde> entrada = it.next();
             Balde balde = entrada.getValue();
-            synchronized (balde) {
-                expirar(balde, agora);
-                if (balde.registros.isEmpty()) {
-                    it.remove();
-                    continue;
-                }
-                if (balde.ultimoAcesso.isBefore(acessoMaisAntigo)) {
-                    acessoMaisAntigo = balde.ultimoAcesso;
-                    chaveMaisAntiga = entrada.getKey();
-                }
+            expirar(balde, agora);
+            if (balde.registros.isEmpty()) {
+                it.remove();
+                continue;
+            }
+            if (balde.ultimoAcesso.isBefore(acessoMaisAntigo)) {
+                acessoMaisAntigo = balde.ultimoAcesso;
+                chaveMaisAntiga = entrada.getKey();
             }
         }
         if (baldes.size() >= maxChaves && chaveMaisAntiga != null) {

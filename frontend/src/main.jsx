@@ -20,6 +20,11 @@ const ESTADOS_DEV = [
 
 const simplificar = texto => String(texto ?? '').toLocaleLowerCase('pt-BR').normalize('NFD').replace(/\p{M}/gu, '');
 
+function chaveAcessoGestao(usuario) {
+  if (usuario?.papel !== 'ADMIN' && usuario?.papel !== 'ORGANIZACAO') return null;
+  return [usuario.id, usuario.papel, usuario.organizacaoId].join(':');
+}
+
 function lerModoDev() {
   if (!import.meta.env.DEV) return 'demo';
   const param = new URLSearchParams(location.search).get('data');
@@ -171,6 +176,7 @@ function App() {
   rotaTextoRef.current = rotaTexto;
   const emFixture = import.meta.env.DEV && modoDev !== 'demo';
   const rota = useMemo(() => interpretarRota(rotaTexto), [rotaTexto]);
+  const chaveGestao = chaveAcessoGestao(usuario);
 
   const navegar = useCallback((destino) => {
     const url = new URL(destino, location.origin);
@@ -256,7 +262,8 @@ function App() {
   }, [carregarCatalogo, emFixture, rota.pagina, sessaoPronta, usuario]);
 
   const carregarGestao = useCallback(async () => {
-    if (emFixture || !usuario || (usuario.papel !== 'ADMIN' && usuario.papel !== 'ORGANIZACAO')) return;
+    if (emFixture || !chaveGestao) return;
+    const temMesmoAcesso = () => chaveAcessoGestao(usuarioRef.current) === chaveGestao;
     setErroGestao('');
     setCarregandoGestao(true);
     try {
@@ -265,13 +272,19 @@ function App() {
         api('formacoes'),
         api('turmas'),
       ]);
-      setDadosGestao({ organizacoes, formacoes, turmas });
+      if (temMesmoAcesso()) {
+        setDadosGestao({ organizacoes, formacoes, turmas });
+      }
     } catch (erro) {
-      setErroGestao(erro.message);
+      if (temMesmoAcesso()) {
+        setErroGestao(erro.message);
+      }
     } finally {
-      setCarregandoGestao(false);
+      if (temMesmoAcesso()) {
+        setCarregandoGestao(false);
+      }
     }
-  }, [emFixture, usuario]);
+  }, [emFixture, chaveGestao]);
 
   useEffect(() => {
     if (rota.pagina === 'gestao' && sessaoPronta && !emFixture) {
@@ -366,20 +379,25 @@ function App() {
   }
 
   const sincronizarAposProibido = useCallback(async () => {
-    if (emFixture) return;
+    const anterior = usuarioRef.current;
+    if (emFixture || !anterior) return;
     try {
       const res = await api('auth/me');
+      if (usuarioRef.current !== anterior) return;
       const atualizado = res.autenticado ? res.usuario : null;
       setUsuario(atualizado);
-      if (atualizado && (atualizado.papel === 'ADMIN' || atualizado.papel === 'ORGANIZACAO')) {
-        const [organizacoes, formacoes, turmas] = await Promise.all([
-          api('organizacoes'),
-          api('formacoes'),
-          api('turmas'),
-        ]);
-        setDadosGestao({ organizacoes, formacoes, turmas });
-      } else {
+      if (chaveAcessoGestao(atualizado) !== chaveAcessoGestao(anterior)) {
         setDadosGestao(vazio);
+      } else if (atualizado?.organizacaoStatus) {
+        const { organizacaoId, organizacaoStatus } = atualizado;
+        setDadosGestao(atual => {
+          const mudou = atual.organizacoes.some(org => org.id === organizacaoId && org.status !== organizacaoStatus);
+          if (!mudou) return atual;
+          return {
+            ...atual,
+            organizacoes: atual.organizacoes.map(org => org.id === organizacaoId ? { ...org, status: organizacaoStatus } : org),
+          };
+        });
       }
     } catch {
       // Preserva a mensagem original de 403 se a sincronização falhar.
@@ -594,6 +612,7 @@ function App() {
       }
       return (
         <Gestao
+          key={chaveGestao}
           dados={dadosGestao}
           usuario={usuario}
           salvar={salvar}
