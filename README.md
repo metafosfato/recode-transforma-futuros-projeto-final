@@ -66,6 +66,8 @@ O `vercel.json` usa o preset Services com a raiz do repositório como diretório
 
 Use um banco MySQL separado e configure `SPRING_DATASOURCE_URL` (URL JDBC com TLS), `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD` no ambiente Preview. Deixe o perfil `demo` desativado. O Flyway inicializa um banco vazio e o cookie da aplicação exige HTTPS. Para preparar o primeiro administrador, cadastre uma conta de aluno sob seu controle e altere o papel dessa conta para `ADMIN` no banco do preview. Entre novamente para carregar o novo papel.
 
+O servidor MySQL DEV do Clever Cloud entrega um certificado privado sem o nome do host. O contêiner importa o certificado público observado em `backend/mysql-preview-cert.pem` para um armazenamento de confiança exclusivo do banco. Use os parâmetros JDBC `sslMode=VERIFY_CA&trustCertificateKeyStoreUrl=file:/app/mysql-preview.p12&trustCertificateKeyStoreType=PKCS12&trustCertificateKeyStorePassword=changeit&fallbackToSystemTrustStore=false`. Se o provedor renovar o certificado, confira a nova impressão digital antes de atualizar o arquivo e implantar novamente.
+
 ## Verificação
 
 Com a aplicação rodando e Node.js instalado, execute:
