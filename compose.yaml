@@ -1,0 +1,34 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ponte
+      MYSQL_USER: ponte
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ponte-demo-local}
+      MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
+    volumes:
+      - dados:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" ponte -e "SELECT COUNT(*) FROM turmas"']
+      interval: 3s
+      timeout: 5s
+      retries: 35
+  api:
+    build: ./backend
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/ponte
+      SPRING_DATASOURCE_USERNAME: ponte
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-ponte-demo-local}
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${PONTE_PORT:-4173}:8080"
+    depends_on:
+      - api
+
+volumes:
+  dados:
