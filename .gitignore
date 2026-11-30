@@ -4,3 +4,4 @@ target/
 .env
 .vercel/
 graphify-out/
+.impeccable/
