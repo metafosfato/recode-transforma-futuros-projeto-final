@@ -1,5 +1,6 @@
 package br.com.ponte;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
@@ -118,11 +119,17 @@ public class CatalogoController {
 
     @PutMapping("/organizacoes/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void alterarOrganizacao(@PathVariable long id, @Valid @RequestBody Organizacao dados, Authentication auth) {
+    void alterarOrganizacao(
+            @PathVariable long id,
+            @Valid @RequestBody Organizacao dados,
+            Authentication auth,
+            HttpServletRequest request
+    ) {
         UsuarioAutenticado usuario = usuario(auth);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO && !Long.valueOf(id).equals(usuario.organizacaoId())) {
             throw proibido("Você só pode editar os dados da sua organização.");
         }
+        exigirOrganizacaoAtivaParaEscrita(usuario, request);
         Organizacao atual = buscarOrganizacao(id);
         StatusOrganizacao statusFinal = usuario.papel() == UsuarioAutenticado.Papel.ADMIN && dados.status() != null
                 ? dados.status()
@@ -182,12 +189,17 @@ public class CatalogoController {
     }
 
     @PostMapping("/formacoes")
-    ResponseEntity<Formacao> criarFormacao(@Valid @RequestBody Formacao dados, Authentication auth) {
+    ResponseEntity<Formacao> criarFormacao(
+            @Valid @RequestBody Formacao dados,
+            Authentication auth,
+            HttpServletRequest request
+    ) {
         UsuarioAutenticado usuario = usuario(auth);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO
                 && !dados.organizacaoId().equals(usuario.organizacaoId())) {
             throw proibido("Você só pode criar formações para a sua organização.");
         }
+        exigirOrganizacaoAtivaParaEscrita(usuario, request);
         long id = inserir("""
                 INSERT INTO formacoes (organizacao_id, titulo, area, descricao, carga_horaria)
                 VALUES (:organizacaoId, :titulo, :area, :descricao, :cargaHoraria)
@@ -197,7 +209,12 @@ public class CatalogoController {
 
     @PutMapping("/formacoes/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void alterarFormacao(@PathVariable long id, @Valid @RequestBody Formacao dados, Authentication auth) {
+    void alterarFormacao(
+            @PathVariable long id,
+            @Valid @RequestBody Formacao dados,
+            Authentication auth,
+            HttpServletRequest request
+    ) {
         UsuarioAutenticado usuario = usuario(auth);
         Formacao atual = buscarFormacao(id);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
@@ -206,6 +223,7 @@ public class CatalogoController {
                 throw proibido("Você só pode alterar formações da sua organização.");
             }
         }
+        exigirOrganizacaoAtivaParaEscrita(usuario, request);
         alterar(jdbc.sql("""
                 UPDATE formacoes
                 SET organizacao_id = :organizacaoId, titulo = :titulo, area = :area,
@@ -216,13 +234,14 @@ public class CatalogoController {
 
     @DeleteMapping("/formacoes/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void excluirFormacao(@PathVariable long id, Authentication auth) {
+    void excluirFormacao(@PathVariable long id, Authentication auth, HttpServletRequest request) {
         UsuarioAutenticado usuario = usuario(auth);
         Formacao atual = buscarFormacao(id);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO
                 && !atual.organizacaoId().equals(usuario.organizacaoId())) {
             throw proibido("Você só pode excluir formações da sua organização.");
         }
+        exigirOrganizacaoAtivaParaEscrita(usuario, request);
         alterar(jdbc.sql("DELETE FROM formacoes WHERE id = :id"), id);
     }
 
@@ -273,11 +292,12 @@ public class CatalogoController {
     }
 
     @PostMapping("/turmas")
-    ResponseEntity<Turma> criarTurma(@Valid @RequestBody Turma dados, Authentication auth) {
+    ResponseEntity<Turma> criarTurma(@Valid @RequestBody Turma dados, Authentication auth, HttpServletRequest request) {
         UsuarioAutenticado usuario = usuario(auth);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
             verificarDonoFormacao(dados.formacaoId(), usuario.organizacaoId());
         }
+        exigirOrganizacaoAtivaParaEscrita(usuario, request);
         validarTurma(dados);
         StatusTurma status = dados.status() != null ? dados.status() : StatusTurma.ABERTA;
         long id = inserir("""
@@ -290,8 +310,14 @@ public class CatalogoController {
     @PutMapping("/turmas/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    void alterarTurma(@PathVariable long id, @Valid @RequestBody Turma dados, Authentication auth) {
+    void alterarTurma(
+            @PathVariable long id,
+            @Valid @RequestBody Turma dados,
+            Authentication auth,
+            HttpServletRequest request
+    ) {
         UsuarioAutenticado usuario = usuario(auth);
+        exigirOrganizacaoAtivaParaEscrita(usuario, request);
         // A edição precisa usar a mesma trava da reserva de vagas.
         TurmaEdicao atual = jdbc.sql("SELECT formacao_id, status FROM turmas WHERE id = :id FOR UPDATE")
                 .param("id", id)
@@ -325,11 +351,16 @@ public class CatalogoController {
     @DeleteMapping("/turmas/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
-    void excluirTurma(@PathVariable long id, Authentication auth) {
+    void excluirTurma(@PathVariable long id, Authentication auth, HttpServletRequest request) {
         UsuarioAutenticado usuario = usuario(auth);
-        Turma atual = buscarTurma(id);
+        exigirOrganizacaoAtivaParaEscrita(usuario, request);
+        Long formacaoId = jdbc.sql("SELECT formacao_id FROM turmas WHERE id = :id FOR UPDATE")
+                .param("id", id)
+                .query(Long.class)
+                .optional()
+                .orElseThrow(CatalogoController::ausente);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
-            verificarDonoFormacao(atual.formacaoId(), usuario.organizacaoId());
+            verificarDonoFormacao(formacaoId, usuario.organizacaoId());
         }
         if (contarInscricoesConfirmadas(id) > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível excluir uma turma com alunos inscritos.");
@@ -384,6 +415,23 @@ public class CatalogoController {
                 .query(Integer.class)
                 .single();
         return total != null ? total : 0;
+    }
+
+    private void exigirOrganizacaoAtivaParaEscrita(UsuarioAutenticado usuario, HttpServletRequest request) {
+        if (usuario.papel() != UsuarioAutenticado.Papel.ORGANIZACAO) {
+            return;
+        }
+        String status = RevalidacaoSessaoFilter.statusOrganizacao(request);
+        if (status == null && usuario.organizacaoId() != null) {
+            status = jdbc.sql("SELECT status FROM organizacoes WHERE id = :id")
+                    .param("id", usuario.organizacaoId())
+                    .query(String.class)
+                    .optional()
+                    .orElse(null);
+        }
+        if ("SUSPENSA".equals(status)) {
+            throw proibido("Organizações suspensas ficam em modo somente leitura e não podem alterar cadastros.");
+        }
     }
 
     private void verificarDonoFormacao(long formacaoId, Long organizacaoId) {

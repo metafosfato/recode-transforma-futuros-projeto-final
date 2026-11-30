@@ -6,6 +6,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,9 +17,11 @@ import java.util.Map;
 @RequestMapping("/api/catalogo")
 public class CatalogoPublicoController {
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    public CatalogoPublicoController(JdbcClient jdbc) {
+    public CatalogoPublicoController(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     public record ItemCatalogo(
@@ -64,13 +67,15 @@ public class CatalogoPublicoController {
         int pagina = Math.max(0, page);
         int tamanho = Math.min(100, Math.max(1, size));
         Long usuarioId = alunoId(auth);
+        LocalDate hoje = LocalDate.now(clock);
 
         StringBuilder where = new StringBuilder("""
                 WHERE o.status = 'APROVADA'
-                  AND t.inicio >= CURRENT_DATE
+                  AND t.inicio >= :hoje
                   AND t.status <> 'CANCELADA'
                 """);
         Map<String, Object> params = new LinkedHashMap<>();
+        params.put("hoje", hoje);
 
         if (area != null && !area.isBlank()) {
             where.append(" AND f.area = :area");
@@ -86,12 +91,12 @@ public class CatalogoPublicoController {
         }
         if (q != null && !q.isBlank()) {
             where.append("""
-                     AND (LOWER(f.titulo) LIKE :q
-                       OR LOWER(f.area) LIKE :q
-                       OR LOWER(o.cidade) LIKE :q
-                       OR LOWER(o.nome) LIKE :q)
+                     AND (LOWER(f.titulo) LIKE :q ESCAPE '!'
+                       OR LOWER(f.area) LIKE :q ESCAPE '!'
+                       OR LOWER(o.cidade) LIKE :q ESCAPE '!'
+                       OR LOWER(o.nome) LIKE :q ESCAPE '!')
                     """);
-            params.put("q", "%" + q.strip().toLowerCase(Locale.ROOT) + "%");
+            params.put("q", "%" + escaparLike(q.strip().toLowerCase(Locale.ROOT)) + "%");
         }
 
         long total = jdbc.sql("""
@@ -157,10 +162,11 @@ public class CatalogoPublicoController {
                 JOIN formacoes f ON f.id = t.formacao_id
                 JOIN organizacoes o ON o.id = f.organizacao_id
                 WHERE o.status = 'APROVADA'
-                  AND t.inicio >= CURRENT_DATE
+                  AND t.inicio >= :hoje
                   AND t.status <> 'CANCELADA'
                 ORDER BY f.area ASC
                 """)
+                .param("hoje", hoje)
                 .query(String.class)
                 .list();
 
@@ -213,6 +219,13 @@ public class CatalogoPublicoController {
                 .query(ItemCatalogo.class)
                 .optional()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turma não encontrada."));
+    }
+
+    static String escaparLike(String texto) {
+        return texto
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
     }
 
     private static Long alunoId(Authentication auth) {

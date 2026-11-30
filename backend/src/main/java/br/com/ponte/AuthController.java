@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -36,12 +37,22 @@ public class AuthController {
     private final PasswordEncoder encoder;
     private final SecurityContextRepository contextRepo;
     private final CsrfTokenRepository csrfTokens;
+    private final LimitadorTaxaAuth limitador;
+    private final String dummyHash;
 
-    public AuthController(JdbcClient jdbc, PasswordEncoder encoder, SecurityContextRepository contextRepo, CsrfTokenRepository csrfTokens) {
+    public AuthController(
+            JdbcClient jdbc,
+            PasswordEncoder encoder,
+            SecurityContextRepository contextRepo,
+            CsrfTokenRepository csrfTokens,
+            LimitadorTaxaAuth limitador
+    ) {
         this.jdbc = jdbc;
         this.encoder = encoder;
         this.contextRepo = contextRepo;
         this.csrfTokens = csrfTokens;
+        this.limitador = limitador;
+        this.dummyHash = encoder.encode("ponte-timing-dummy-hash");
     }
 
     public enum TipoCadastro { ALUNO, ORGANIZACAO }
@@ -104,22 +115,39 @@ public class AuthController {
     @PostMapping("/login")
     SessaoResponse login(@Valid @RequestBody LoginRequest dados, HttpServletRequest request, HttpServletResponse response) {
         String email = dados.email().strip().toLowerCase(Locale.ROOT);
+        String ip = request.getRemoteAddr();
+        var espera = limitador.verificarLogin(ip, email);
+        if (espera.isPresent()) {
+            throw new ErrosApi.LimiteTaxaException(
+                    espera.getAsLong(),
+                    "Muitas tentativas de login. Aguarde alguns minutos e tente novamente."
+            );
+        }
+
         UsuarioBanco usuario = jdbc.sql("""
                 SELECT u.id, u.nome, u.email, u.senha_hash, u.papel, u.organizacao_id, u.ativo,
                        o.nome AS organizacao_nome, o.status AS organizacao_status
                 FROM usuarios u
                 LEFT JOIN organizacoes o ON o.id = u.organizacao_id
-                WHERE LOWER(u.email) = :email
+                WHERE u.email = :email
                 """)
                 .param("email", email)
                 .query(UsuarioBanco.class)
                 .optional()
                 .orElse(null);
 
-        if (usuario == null || !usuario.ativo() || !encoder.matches(dados.senha(), usuario.senhaHash())) {
+        if (usuario == null || !usuario.ativo()) {
+            encoder.matches(dados.senha(), dummyHash);
+            limitador.registrarFalhaLogin(ip, email);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.");
         }
 
+        if (!encoder.matches(dados.senha(), usuario.senhaHash())) {
+            limitador.registrarFalhaLogin(ip, email);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "E-mail ou senha inválidos.");
+        }
+
+        limitador.limparFalhasLogin(email);
         autenticarSessao(usuario, request, response);
         return new SessaoResponse(true, toPerfil(usuario));
     }
@@ -131,10 +159,18 @@ public class AuthController {
             HttpServletRequest request,
             HttpServletResponse response
     ) {
+        var espera = limitador.consumirCadastro(request.getRemoteAddr());
+        if (espera.isPresent()) {
+            throw new ErrosApi.LimiteTaxaException(
+                    espera.getAsLong(),
+                    "Muitas tentativas de cadastro. Aguarde alguns minutos e tente novamente."
+            );
+        }
+
         String email = dados.email().strip().toLowerCase(Locale.ROOT);
         String nome = dados.nome().strip();
 
-        Integer existente = jdbc.sql("SELECT COUNT(*) FROM usuarios WHERE LOWER(email) = :email")
+        Integer existente = jdbc.sql("SELECT COUNT(*) FROM usuarios WHERE email = :email")
                 .param("email", email)
                 .query(Integer.class)
                 .single();
@@ -181,16 +217,24 @@ public class AuthController {
         }
 
         var userKeys = new GeneratedKeyHolder();
-        jdbc.sql("""
-                INSERT INTO usuarios (nome, email, senha_hash, papel, organizacao_id, ativo)
-                VALUES (:nome, :email, :senhaHash, :papel, :organizacaoId, TRUE)
-                """)
-                .param("nome", nome)
-                .param("email", email)
-                .param("senhaHash", encoder.encode(dados.senha()))
-                .param("papel", papel.name())
-                .param("organizacaoId", organizacaoId)
-                .update(userKeys, "id");
+        try {
+            jdbc.sql("""
+                    INSERT INTO usuarios (nome, email, senha_hash, papel, organizacao_id, ativo)
+                    VALUES (:nome, :email, :senhaHash, :papel, :organizacaoId, TRUE)
+                    """)
+                    .param("nome", nome)
+                    .param("email", email)
+                    .param("senhaHash", encoder.encode(dados.senha()))
+                    .param("papel", papel.name())
+                    .param("organizacaoId", organizacaoId)
+                    .update(userKeys, "id");
+        } catch (DuplicateKeyException ex) {
+            throw new ErrosApi.ErroCampoException(
+                    HttpStatus.CONFLICT,
+                    "Já existe uma conta cadastrada com este e-mail.",
+                    Map.of("email", "Este e-mail já está em uso.")
+            );
+        }
         long userId = userKeys.getKey().longValue();
 
         UsuarioBanco criado = buscarPerfilPorId(userId)

@@ -35,6 +35,19 @@ class ErrosApi {
         }
     }
 
+    static class LimiteTaxaException extends RuntimeException {
+        private final long retryAfterSegundos;
+
+        LimiteTaxaException(long retryAfterSegundos, String mensagem) {
+            super(mensagem);
+            this.retryAfterSegundos = retryAfterSegundos;
+        }
+
+        long getRetryAfterSegundos() {
+            return retryAfterSegundos;
+        }
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     Map<String, Object> validacaoInvalida(MethodArgumentNotValidException ex) {
@@ -76,5 +89,13 @@ class ErrosApi {
         String mensagem = erro.getReason() != null ? erro.getReason() : "Não foi possível concluir a operação.";
         return ResponseEntity.status(erro.getStatusCode())
                 .body(Map.of("mensagem", mensagem));
+    }
+
+    @ExceptionHandler(LimiteTaxaException.class)
+    ResponseEntity<Map<String, String>> limiteTaxa(LimiteTaxaException erro) {
+        long espera = Math.max(1L, erro.getRetryAfterSegundos());
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", Long.toString(espera))
+                .body(Map.of("mensagem", erro.getMessage()));
     }
 }

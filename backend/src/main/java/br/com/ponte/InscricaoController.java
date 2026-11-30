@@ -1,5 +1,6 @@
 package br.com.ponte;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -11,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -18,9 +20,11 @@ import java.util.List;
 @RequestMapping("/api")
 public class InscricaoController {
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    public InscricaoController(JdbcClient jdbc) {
+    public InscricaoController(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     public record InscricaoCriada(long id, long turmaId, String status, int vagasDisponiveis) {}
@@ -68,7 +72,7 @@ public class InscricaoController {
                 JOIN formacoes f ON f.id = t.formacao_id
                 JOIN organizacoes o ON o.id = f.organizacao_id
                 WHERE t.id = :turmaId
-                FOR UPDATE
+                FOR UPDATE OF t
                 """)
                 .param("turmaId", turmaId)
                 .query(TurmaBloqueio.class)
@@ -77,7 +81,7 @@ public class InscricaoController {
 
         if (!"APROVADA".equals(turma.orgStatus())
                 || "CANCELADA".equals(turma.status())
-                || turma.inicio().isBefore(LocalDate.now())) {
+                || turma.inicio().isBefore(LocalDate.now(clock))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta turma não está aberta para inscrições.");
         }
 
@@ -166,15 +170,18 @@ public class InscricaoController {
                 JOIN formacoes f ON f.id = t.formacao_id
                 JOIN organizacoes o ON o.id = f.organizacao_id
                 WHERE t.id = :turmaId
-                FOR UPDATE
+                FOR UPDATE OF t
                 """)
                 .param("turmaId", inscricao.turmaId())
                 .query(TurmaBloqueio.class)
                 .single();
 
-        jdbc.sql("UPDATE inscricoes SET status = 'CANCELADA' WHERE id = :id")
+        int atualizadas = jdbc.sql("UPDATE inscricoes SET status = 'CANCELADA' WHERE id = :id AND status = 'CONFIRMADA'")
                 .param("id", id)
                 .update();
+        if (atualizadas == 0) {
+            return;
+        }
 
         int confirmadas = contarConfirmadas(inscricao.turmaId());
         if ("LOTADA".equals(turma.status()) && confirmadas < turma.vagas()) {
@@ -217,8 +224,26 @@ public class InscricaoController {
     }
 
     @GetMapping("/turmas/{turmaId}/inscricoes")
-    List<InscritoTurma> inscritosDaTurma(@PathVariable long turmaId, Authentication auth) {
+    List<InscritoTurma> inscritosDaTurma(
+            @PathVariable long turmaId,
+            Authentication auth,
+            HttpServletRequest request
+    ) {
         UsuarioAutenticado usuario = usuario(auth);
+        if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
+            String orgStatus = RevalidacaoSessaoFilter.statusOrganizacao(request);
+            if (orgStatus == null && usuario.organizacaoId() != null) {
+                orgStatus = jdbc.sql("SELECT status FROM organizacoes WHERE id = :id")
+                        .param("id", usuario.organizacaoId())
+                        .query(String.class)
+                        .optional()
+                        .orElse(null);
+            }
+            if ("SUSPENSA".equals(orgStatus)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Organizações suspensas não podem consultar a lista de inscritos.");
+            }
+        }
         Long dono = jdbc.sql("""
                 SELECT f.organizacao_id
                 FROM turmas t
