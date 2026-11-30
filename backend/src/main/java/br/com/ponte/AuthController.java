@@ -1,6 +1,5 @@
 package br.com.ponte;
 
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -19,6 +18,8 @@ import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,11 +35,13 @@ public class AuthController {
     private final JdbcClient jdbc;
     private final PasswordEncoder encoder;
     private final SecurityContextRepository contextRepo;
+    private final CsrfTokenRepository csrfTokens;
 
-    public AuthController(JdbcClient jdbc, PasswordEncoder encoder, SecurityContextRepository contextRepo) {
+    public AuthController(JdbcClient jdbc, PasswordEncoder encoder, SecurityContextRepository contextRepo, CsrfTokenRepository csrfTokens) {
         this.jdbc = jdbc;
         this.encoder = encoder;
         this.contextRepo = contextRepo;
+        this.csrfTokens = csrfTokens;
     }
 
     public enum TipoCadastro { ALUNO, ORGANIZACAO }
@@ -91,6 +94,11 @@ public class AuthController {
                 .filter(UsuarioBanco::ativo)
                 .map(u -> new SessaoResponse(true, toPerfil(u)))
                 .orElseGet(() -> new SessaoResponse(false, null));
+    }
+
+    @GetMapping("/csrf")
+    CsrfToken csrf(CsrfToken token) {
+        return token;
     }
 
     @PostMapping("/login")
@@ -193,17 +201,12 @@ public class AuthController {
 
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void logout(HttpServletRequest request, HttpServletResponse response) {
+    void logout(HttpServletRequest request) {
         SecurityContextHolder.clearContext();
         var session = request.getSession(false);
         if (session != null) {
             session.invalidate();
         }
-        Cookie cookie = new Cookie("PONTE_SESSION", "");
-        cookie.setPath("/");
-        cookie.setHttpOnly(true);
-        cookie.setMaxAge(0);
-        response.addCookie(cookie);
     }
 
     private java.util.Optional<UsuarioBanco> buscarPerfilPorId(long id) {
@@ -220,6 +223,8 @@ public class AuthController {
     }
 
     private void autenticarSessao(UsuarioBanco u, HttpServletRequest request, HttpServletResponse response) {
+        if (request.getSession(false) != null) request.changeSessionId();
+        csrfTokens.saveToken(null, request, response);
         var principal = new UsuarioAutenticado(u.id(), u.nome(), u.email(), u.papel(), u.organizacaoId());
         var authorities = List.of(new SimpleGrantedAuthority("ROLE_" + u.papel().name()));
         var authToken = UsernamePasswordAuthenticationToken.authenticated(principal, null, authorities);

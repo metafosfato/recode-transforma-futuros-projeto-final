@@ -12,13 +12,19 @@ Com Docker e Docker Compose instalados, execute o comando abaixo na raiz do proj
 docker compose up --build -d
 ```
 
-Abra [o catálogo local](http://127.0.0.1:4173). A primeira inicialização cria o esquema e carrega dados fictícios. O volume do MySQL mantém os dados entre reinicializações. Use `docker compose down` para parar o ambiente mantendo o volume.
+Abra [o catálogo local](http://127.0.0.1:4173). Na primeira inicialização, o Flyway cria o esquema e o perfil local `demo` carrega dados fictícios em um banco vazio. O volume do MySQL mantém os dados entre reinicializações. Use `docker compose down` para parar o ambiente mantendo o volume.
 
 As portas do MySQL e da API ficam na rede do Compose e o endereço da interface é restrito ao loopback (`127.0.0.1`). A configuração `PONTE_PORT` permite escolher outra porta local e `MYSQL_PASSWORD` define a senha usada na primeira inicialização do volume.
 
+### Atualizar um volume existente
+
+Faça um backup e confirme o esquema antes de adotar o Flyway. O catálogo inicial do commit `7309860`, com três tabelas de negócio, corresponde à versão `1`. O esquema com as tabelas `usuarios` e `inscricoes`, criado antes do Flyway, corresponde à versão `2`.
+
+Na primeira execução com esse volume, configure `PONTE_BASELINE_ON_MIGRATE=true` e `PONTE_BASELINE_VERSION` com a versão correspondente. Rode `docker compose up --build -d` e retire essas duas variáveis após confirmar a migração. Na migração a partir da versão `1`, os horários das turmas existentes recebem o texto “A definir”. Revise os horários antes da demonstração.
+
 ## Acesso e papéis de usuário
 
-O catálogo público e os detalhes de turma (`/`, `/turmas/:id`) permanecem abertos sem login. Para se inscrever ou gerenciar ofertas, use **Entrar** ou **Cadastrar** na navegação superior.
+O catálogo público e os detalhes de turma (`/`, `/turmas/:id`) permanecem abertos sem login. Para se inscrever ou gerenciar ofertas, use **Entrar** ou **Cadastrar** na navegação superior. As contas abaixo são exclusivas do perfil local `demo`.
 
 | Papel | E-mail de demonstração | Senha | Permissões |
 | --- | --- | --- | --- |
@@ -49,10 +55,16 @@ erDiagram
 ```
 
 - `frontend` usa React 19 e Vite, com rotas de catálogo, detalhes de turma, autenticação, inscrições e gestão. O Nginx entrega a página e encaminha `/api/`.
-- `backend` usa Java 21, Spring Boot, Spring Security (sessão via cookie `HttpOnly` + BCrypt) e `JdbcClient` com parâmetros SQL vinculados.
-- `db` contém o esquema relacional e os dados demonstrativos do MySQL.
+- `backend` usa Java 21, Spring Boot, Spring Security, BCrypt e `JdbcClient` com parâmetros SQL vinculados. As sessões ficam no MySQL e as operações de escrita exigem um token CSRF.
+- `backend/src/main/resources/db` contém as migrações Flyway e a carga do perfil local de demonstração.
 
-Os endpoints públicos ficam em `/api/catalogo` e `/api/catalogo/{id}`. Autenticação usa `/api/auth/login`, `/api/auth/cadastro`, `/api/auth/logout` e `/api/auth/me`. Os cadastros protegidos usam `/api/organizacoes`, `/api/formacoes` e `/api/turmas`, e as inscrições usam `/api/turmas/{id}/inscricoes`, `/api/inscricoes/{id}` e `/api/minhas-inscricoes`.
+Os endpoints públicos ficam em `/api/catalogo` e `/api/catalogo/{id}`. Autenticação usa `/api/auth/login`, `/api/auth/cadastro`, `/api/auth/logout` e `/api/auth/me`. Clientes da API devem obter o token em `GET /api/auth/csrf` e enviar o cabeçalho informado com o cookie de sessão nas requisições de escrita. Os cadastros protegidos usam `/api/organizacoes`, `/api/formacoes` e `/api/turmas`, e as inscrições usam `/api/turmas/{id}/inscricoes`, `/api/inscricoes/{id}` e `/api/minhas-inscricoes`.
+
+## Configuração do preview
+
+O `vercel.json` usa o preset Services com a raiz do repositório como diretório do projeto. Ele serve o Vite em `/` e encaminha `/api/` ao contêiner Spring Boot no mesmo domínio. O contêiner lê a porta de `PORT`.
+
+Use um banco MySQL separado e configure `SPRING_DATASOURCE_URL` (URL JDBC com TLS), `SPRING_DATASOURCE_USERNAME` e `SPRING_DATASOURCE_PASSWORD` no ambiente Preview. Deixe o perfil `demo` desativado. O Flyway inicializa um banco vazio e o cookie da aplicação exige HTTPS. Para preparar o primeiro administrador, cadastre uma conta de aluno sob seu controle e altere o papel dessa conta para `ADMIN` no banco do preview. Entre novamente para carregar o novo papel.
 
 ## Verificação
 

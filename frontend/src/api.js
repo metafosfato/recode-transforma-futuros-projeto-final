@@ -1,11 +1,15 @@
 export async function api(recurso, { metodo = 'GET', dados } = {}) {
+  const headers = {};
+  if (metodo !== 'GET') {
+    const csrf = await api('auth/csrf');
+    headers[csrf.headerName] = csrf.token;
+  }
+  if (dados !== undefined) headers['Content-Type'] = 'application/json';
   const resposta = await fetch(`/api/${recurso}`, {
     method: metodo,
     credentials: 'same-origin',
-    ...(dados !== undefined && {
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(dados),
-    }),
+    headers,
+    ...(dados !== undefined && { body: JSON.stringify(dados) }),
   });
   if (!resposta.ok) {
     const corpo = await resposta.json().catch(() => null);

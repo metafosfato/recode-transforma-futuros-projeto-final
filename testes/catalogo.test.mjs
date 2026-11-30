@@ -6,8 +6,12 @@ const base = process.env.PONTE_URL ?? 'http://127.0.0.1:4173';
 function criarSessao() {
   let cookie = '';
 
-  async function chamar(caminho, statusEsperado, method = 'GET', body) {
+  async function chamar(caminho, statusEsperado, method = 'GET', body, comCsrf = true) {
     const headers = {};
+    if (method !== 'GET' && comCsrf) {
+      const { dados: csrf } = await chamar('auth/csrf', 200);
+      headers[csrf.headerName] = csrf.token;
+    }
     if (cookie) headers.Cookie = cookie;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
 
@@ -20,11 +24,7 @@ function criarSessao() {
     const setCookie = resposta.headers.get('set-cookie');
     if (setCookie) {
       const par = setCookie.split(';')[0];
-      if (par.endsWith('=')) {
-        cookie = '';
-      } else {
-        cookie = par;
-      }
+      cookie = par.slice(par.indexOf('=') + 1) ? par : '';
     }
 
     if (resposta.status !== statusEsperado) {
@@ -88,7 +88,10 @@ test('catálogo público, RBAC por papel, três CRUDs e inscrição transacional
       cargaHoraria: 10,
     });
     await orgSessao.chamar('turmas/2/inscricoes', 403);
+    await orgSessao.chamar('auth/logout', 403, 'POST', undefined, false);
+    assert.equal((await orgSessao.chamar('auth/me', 200)).dados.autenticado, true);
     await orgSessao.chamar('auth/logout', 204, 'POST');
+    assert.equal((await orgSessao.chamar('auth/me', 200)).dados.autenticado, false);
 
     // 4. Login ADMIN e ciclo completo dos 3 CRUDs + moderação + validações
     const { dados: loginAdmin } = await admin.chamar('auth/login', 200, 'POST', {
