@@ -190,8 +190,8 @@ export function Entrar({ voltarPara, avisoSessao, aoAutenticar, aoNavegar }) {
   );
 }
 
-export function Cadastro({ voltarPara, aoAutenticar, aoNavegar }) {
-  const [tipo, setTipo] = useState('ALUNO');
+export function Cadastro({ tipoInicial = 'ALUNO', voltarPara, aoAutenticar, aoNavegar }) {
+  const [tipo, setTipo] = useState(() => (tipoInicial === 'ORGANIZACAO' ? 'ORGANIZACAO' : 'ALUNO'));
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');

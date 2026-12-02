@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
+import { PaginaNaoEncontrada } from './PaginaNaoEncontrada';
 
 export const modalidades = {
   ONLINE: 'Online',
@@ -183,6 +184,7 @@ export function Catalogo({
   itens,
   areas,
   total,
+  totalGeral = 0,
   carregando,
   usuario,
   filtros,
@@ -196,6 +198,22 @@ export function Catalogo({
 }) {
   const temFiltros = Boolean(filtros.q || filtros.area || filtros.modalidade);
 
+  const acaoSecundariaHero = usuario?.papel === 'ADMIN'
+    ? { rotulo: 'Gerenciar ofertas', destino: '/gestao' }
+    : usuario?.papel === 'ORGANIZACAO'
+      ? { rotulo: 'Minha organização', destino: '/gestao' }
+      : usuario?.papel === 'ALUNO'
+        ? { rotulo: 'Minhas inscrições', destino: '/minhas-inscricoes' }
+        : { rotulo: 'Divulgar formação', destino: '/cadastro?tipo=organizacao' };
+
+  const acaoChamadaOds = usuario?.papel === 'ADMIN'
+    ? { rotulo: 'Gerenciar organizações', destino: '/gestao', ancora: false }
+    : usuario?.papel === 'ORGANIZACAO'
+      ? { rotulo: 'Acessar minha organização', destino: '/gestao', ancora: false }
+      : usuario?.papel === 'ALUNO'
+        ? { rotulo: 'Explorar turmas abertas', destino: '#ofertas', ancora: true }
+        : { rotulo: 'Cadastrar organização', destino: '/cadastro?tipo=organizacao', ancora: false };
+
   function limparFiltros() {
     aoAlterarFiltros({ q: '', area: '', modalidade: '' });
   }
@@ -206,26 +224,62 @@ export function Catalogo({
         <div className="destaque-texto">
           <h1 id="titulo-principal">Aprender abre caminhos.</h1>
           <p>
-            Formações gratuitas para adultos (18+) em tecnologia, carreira e empreendedorismo,
-            oferecidas por organizações da sua região.
+            {evitarViuva(
+              'Formações gratuitas para adultos (18+) em tecnologia, carreira e empreendedorismo, oferecidas por organizações da sua região.'
+            )}
           </p>
-          <a className="botao destaque-cta" href="#ofertas">
-            Explorar turmas
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          <div className="botoes destaque-acoes">
+            <a className="botao destaque-cta" href="#ofertas">
+              Explorar turmas
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 5v14" />
+                <path d="m19 12-7 7-7-7" />
+              </svg>
+            </a>
+            <a
+              className="botao botao-fantasma-claro"
+              href={acaoSecundariaHero.destino}
+              onClick={e => {
+                e.preventDefault();
+                aoNavegar(acaoSecundariaHero.destino);
+              }}
             >
-              <path d="M12 5v14" />
-              <path d="m19 12-7 7-7-7" />
-            </svg>
-          </a>
+              {acaoSecundariaHero.rotulo}
+            </a>
+          </div>
+
+          {totalGeral > 0 ? (
+            <dl className="destaque-indicadores" aria-label="Resumo da plataforma">
+              <div>
+                <dd>{numeroCurto(totalGeral)}</dd>
+                <dt>{totalGeral === 1 ? 'turma aberta' : 'turmas abertas'}</dt>
+              </div>
+              {areas.length > 0 && (
+                <div>
+                  <dd>{numeroCurto(areas.length)}</dd>
+                  <dt>{areas.length === 1 ? 'área ativa' : 'áreas ativas'}</dt>
+                </div>
+              )}
+              <div>
+                <dd>100%</dd>
+                <dt>gratuitas · 18+</dt>
+              </div>
+            </dl>
+          ) : !carregando ? (
+            <p className="destaque-selo-fixo">
+              Gratuitas · Para adultos (18+) · Consulta aberta sem login
+            </p>
+          ) : null}
         </div>
         <img
           className="destaque-foto"
@@ -236,6 +290,57 @@ export function Catalogo({
           decoding="async"
           fetchPriority="high"
         />
+      </section>
+
+      <section className="limite trilhas-home" aria-labelledby="titulo-trilhas">
+        <div className="secao-cabecalho">
+          <h2 id="titulo-trilhas">Como a Ponte funciona</h2>
+          <p>Consulta aberta sem barreira e reserva real de vagas em cada turma.</p>
+        </div>
+
+        <div className="grade-trilhas">
+          <article className="cartao-trilha">
+            <h3>Para quem quer estudar</h3>
+            <ol className="passos-trilha">
+              <li>
+                <div>
+                  <strong>Consulte sem cadastro.</strong> Busque formações abertas por área, cidade ou modalidade.
+                </div>
+              </li>
+              <li>
+                <div>
+                  <strong>Garanta sua vaga.</strong> Crie sua conta gratuita de aluno e confirme a inscrição na hora.
+                </div>
+              </li>
+              <li>
+                <div>
+                  <strong>Acompanhe ou libere.</strong> Veja dias, horários e local em Minhas inscrições ou cancele para reabrir a vaga.
+                </div>
+              </li>
+            </ol>
+          </article>
+
+          <article className="cartao-trilha">
+            <h3>Para organizações parceiras</h3>
+            <ol className="passos-trilha">
+              <li>
+                <div>
+                  <strong>Cadastre sua instituição.</strong> Informe cidade e contato institucional para validação da coordenação.
+                </div>
+              </li>
+              <li>
+                <div>
+                  <strong>Estruture suas ofertas.</strong> Monte rascunhos de formações e turmas já durante o período de análise.
+                </div>
+              </li>
+              <li>
+                <div>
+                  <strong>Gerencie os inscritos.</strong> Após a aprovação, suas turmas entram no catálogo público com controle automático de vagas.
+                </div>
+              </li>
+            </ol>
+          </article>
+        </div>
       </section>
 
       <section className="limite ofertas" id="ofertas" aria-labelledby="titulo-ofertas">
@@ -330,6 +435,33 @@ export function Catalogo({
           </div>
         )}
       </section>
+
+      <section className="limite chamada-ods" aria-labelledby="titulo-ods">
+        <div className="chamada-ods-texto">
+          <h2 id="titulo-ods">Sua organização oferece cursos gratuitos?</h2>
+          <p>
+            {evitarViuva(
+              'Alinhada ao ODS 4 — Educação de Qualidade, a Ponte aproxima coletivos, ONGs e centros comunitários de pessoas adultas que buscam formação gratuita. Publique suas ofertas e acompanhe os inscritos em um único lugar.'
+            )}
+          </p>
+        </div>
+        {acaoChamadaOds.ancora ? (
+          <a className="botao" href={acaoChamadaOds.destino}>
+            {acaoChamadaOds.rotulo}
+          </a>
+        ) : (
+          <a
+            className="botao primario"
+            href={acaoChamadaOds.destino}
+            onClick={e => {
+              e.preventDefault();
+              aoNavegar(acaoChamadaOds.destino);
+            }}
+          >
+            {acaoChamadaOds.rotulo}
+          </a>
+        )}
+      </section>
     </>
   );
 }
@@ -339,29 +471,40 @@ export function DetalheTurma({
   itemFixture,
   usuario,
   ocupadoId,
+  podeVoltar,
   aoInscrever,
   aoNavegar,
+  aoVoltar,
 }) {
   const [item, setItem] = useState(itemFixture ?? null);
   const [carregando, setCarregando] = useState(!itemFixture);
   const [erro, setErro] = useState('');
+  const [naoEncontrada, setNaoEncontrada] = useState(false);
   const [copiado, setCopiado] = useState(false);
 
   useEffect(() => {
     if (itemFixture) {
       setItem(itemFixture);
+      setNaoEncontrada(false);
       setCarregando(false);
       return;
     }
     let ativo = true;
     setCarregando(true);
     setErro('');
+    setNaoEncontrada(false);
     api(`catalogo/${turmaId}`)
       .then(dados => {
         if (ativo) setItem(dados);
       })
       .catch(falha => {
-        if (ativo) setErro(falha.message);
+        if (!ativo) return;
+        if (falha.status === 404) {
+          setNaoEncontrada(true);
+          document.title = 'Página não encontrada — Ponte de Aprendizagem';
+        } else {
+          setErro(falha.message);
+        }
       })
       .finally(() => {
         if (ativo) setCarregando(false);
@@ -394,6 +537,10 @@ export function DetalheTurma({
 
   if (carregando) {
     return <p className="limite aviso" role="status">Carregando detalhes da turma…</p>;
+  }
+
+  if (naoEncontrada) {
+    return <PaginaNaoEncontrada podeVoltar={podeVoltar} aoNavegar={aoNavegar} aoVoltar={aoVoltar} />;
   }
 
   if (erro || !item) {

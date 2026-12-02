@@ -6,6 +6,7 @@ import { Catalogo, DetalheTurma, hojeSaoPaulo } from './Catalogo';
 import { FIXTURES_DEV } from './devFixtures';
 import { Gestao } from './Gestao';
 import { MinhasInscricoes } from './MinhasInscricoes';
+import { PaginaNaoEncontrada } from './PaginaNaoEncontrada';
 import './estilos.css';
 
 const vazio = { organizacoes: [], formacoes: [], turmas: [] };
@@ -44,14 +45,17 @@ function interpretarRota(urlTexto) {
   const url = new URL(urlTexto, location.origin);
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const voltar = url.searchParams.get('voltar');
+  const tipoParam = url.searchParams.get('tipo');
+  const tipoCadastro = tipoParam?.toUpperCase() === 'ORGANIZACAO' ? 'ORGANIZACAO' : 'ALUNO';
   const matchTurma = path.match(/^\/turmas\/(\d+)$/);
 
-  if (matchTurma) return { pagina: 'turma', turmaId: Number(matchTurma[1]), voltar: null };
-  if (path === '/entrar') return { pagina: 'entrar', turmaId: null, voltar };
-  if (path === '/cadastro') return { pagina: 'cadastro', turmaId: null, voltar };
-  if (path === '/minhas-inscricoes') return { pagina: 'inscricoes', turmaId: null, voltar: null };
-  if (path === '/gestao') return { pagina: 'gestao', turmaId: null, voltar: null };
-  return { pagina: 'catalogo', turmaId: null, voltar: null };
+  if (path === '/') return { pagina: 'catalogo', turmaId: null, voltar: null, tipoCadastro };
+  if (matchTurma) return { pagina: 'turma', turmaId: Number(matchTurma[1]), voltar: null, tipoCadastro };
+  if (path === '/entrar') return { pagina: 'entrar', turmaId: null, voltar, tipoCadastro };
+  if (path === '/cadastro') return { pagina: 'cadastro', turmaId: null, voltar, tipoCadastro };
+  if (path === '/minhas-inscricoes') return { pagina: 'inscricoes', turmaId: null, voltar: null, tipoCadastro };
+  if (path === '/gestao') return { pagina: 'gestao', turmaId: null, voltar: null, tipoCadastro };
+  return { pagina: 'naoEncontrada', turmaId: null, voltar: null, tipoCadastro };
 }
 
 function achatarFixturesParaCatalogo(dados) {
@@ -151,9 +155,13 @@ function App() {
   const [usuario, setUsuario] = useState(null);
   const [sessaoPronta, setSessaoPronta] = useState(false);
   const [avisoAuth, setAvisoAuth] = useState('');
+  const [historicoInterno, setHistoricoInterno] = useState(() => (
+    typeof document !== 'undefined' && document.referrer.startsWith(location.origin)
+  ));
 
   const [filtros, setFiltros] = useState({ q: '', area: '', modalidade: '' });
   const [catalogoEstado, setCatalogoEstado] = useState({ itens: [], areas: [], total: 0, page: 0 });
+  const [totalGeral, setTotalGeral] = useState(0);
   const [carregandoCatalogo, setCarregandoCatalogo] = useState(true);
   const [erroCatalogo, setErroCatalogo] = useState('');
   const [avisoCatalogo, setAvisoCatalogo] = useState('');
@@ -189,10 +197,19 @@ function App() {
     const proximo = `${url.pathname}${url.search}`;
     if (proximo !== rotaTexto) {
       trocouRotaRef.current = true;
+      setHistoricoInterno(true);
       history.pushState(null, '', proximo);
       setRotaTexto(proximo);
     }
   }, [emFixture, modoDev, rotaTexto]);
+
+  const voltarPagina = useCallback(() => {
+    if (historicoInterno && window.history.length > 1) {
+      window.history.back();
+    } else {
+      navegar('/');
+    }
+  }, [historicoInterno, navegar]);
 
   useEffect(() => {
     registrarTratadorSessaoExpirada(() => {
@@ -235,13 +252,18 @@ function App() {
     setErroCatalogo('');
     setCarregandoCatalogo(true);
     try {
+      const qLimpo = filtros.q.trim();
+      const semFiltro = !qLimpo && !filtros.area && !filtros.modalidade;
       const params = new URLSearchParams();
-      if (filtros.q.trim()) params.set('q', filtros.q.trim());
+      if (qLimpo) params.set('q', qLimpo);
       if (filtros.area) params.set('area', filtros.area);
       if (filtros.modalidade) params.set('modalidade', filtros.modalidade);
       params.set('page', String(page));
       params.set('size', String(TAMANHO_PAGINA_CATALOGO));
       const res = await api(`catalogo?${params.toString()}`);
+      if (semFiltro) {
+        setTotalGeral(res.total);
+      }
       setCatalogoEstado(atual => ({
         itens: anexar ? [...atual.itens, ...res.itens] : res.itens,
         areas: res.areas,
@@ -302,6 +324,7 @@ function App() {
       gestao: usuario?.papel === 'ADMIN'
         ? 'Gerenciar ofertas — Ponte de Aprendizagem'
         : 'Minha organização — Ponte de Aprendizagem',
+      naoEncontrada: 'Página não encontrada — Ponte de Aprendizagem',
     };
     document.title = titulos[rota.pagina] ?? titulos.catalogo;
 
@@ -522,21 +545,52 @@ function App() {
     }
 
     if (rota.pagina === 'cadastro') {
-      return <Cadastro voltarPara={rota.voltar} aoAutenticar={aoAutenticar} aoNavegar={navegar} />;
+      return (
+        <Cadastro
+          key={rota.tipoCadastro}
+          tipoInicial={rota.tipoCadastro}
+          voltarPara={rota.voltar}
+          aoAutenticar={aoAutenticar}
+          aoNavegar={navegar}
+        />
+      );
+    }
+
+    const podeVoltar = historicoInterno && window.history.length > 1;
+
+    if (rota.pagina === 'naoEncontrada') {
+      return (
+        <PaginaNaoEncontrada
+          podeVoltar={podeVoltar}
+          aoNavegar={navegar}
+          aoVoltar={voltarPagina}
+        />
+      );
     }
 
     if (rota.pagina === 'turma') {
       const fixtureItem = emFixture
         ? dadosFixtureCatalogo.todos.find(i => i.id === rota.turmaId)
         : null;
+      if (emFixture && !fixtureItem) {
+        return (
+          <PaginaNaoEncontrada
+            podeVoltar={podeVoltar}
+            aoNavegar={navegar}
+            aoVoltar={voltarPagina}
+          />
+        );
+      }
       return (
         <DetalheTurma
           turmaId={rota.turmaId}
           itemFixture={fixtureItem}
           usuario={usuario}
           ocupadoId={ocupadoInscricaoId}
+          podeVoltar={podeVoltar}
           aoInscrever={inscreverNaTurma}
           aoNavegar={navegar}
+          aoVoltar={voltarPagina}
         />
       );
     }
@@ -626,12 +680,14 @@ function App() {
     const itensVisiveis = emFixture ? dadosFixtureCatalogo.itens : catalogoEstado.itens;
     const areasVisiveis = emFixture ? dadosFixtureCatalogo.areas : catalogoEstado.areas;
     const totalVisivel = emFixture ? dadosFixtureCatalogo.total : catalogoEstado.total;
+    const totalAbertas = emFixture ? dadosFixtureCatalogo.todos.length : totalGeral;
 
     return (
       <Catalogo
         itens={itensVisiveis}
         areas={areasVisiveis}
         total={totalVisivel}
+        totalGeral={totalAbertas}
         carregando={!emFixture && carregandoCatalogo}
         usuario={usuario}
         filtros={filtros}

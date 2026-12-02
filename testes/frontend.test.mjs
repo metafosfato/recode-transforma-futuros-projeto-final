@@ -10,6 +10,8 @@ const catalogo = fs.readFileSync(path.join(raiz, 'frontend/src/Catalogo.jsx'), '
 const apiFonte = fs.readFileSync(path.join(raiz, 'frontend/src/api.js'), 'utf8');
 const authFonte = fs.readFileSync(path.join(raiz, 'frontend/src/Auth.jsx'), 'utf8');
 const gestaoFonte = fs.readFileSync(path.join(raiz, 'frontend/src/Gestao.jsx'), 'utf8');
+const mainFonte = fs.readFileSync(path.join(raiz, 'frontend/src/main.jsx'), 'utf8');
+const pagina404Fonte = fs.readFileSync(path.join(raiz, 'frontend/src/PaginaNaoEncontrada.jsx'), 'utf8');
 
 test('regras de CSS mobile-native, movimento e proteção contra overflow', () => {
   const inicioHoverMedia = css.indexOf('@media (hover: hover) and (pointer: fine)');
@@ -69,4 +71,25 @@ test('alinhamento do frontend com Retry-After, 401, SUSPENSA somente leitura e f
   assert.match(gestaoFonte, /hojeSaoPaulo/);
 
   assert.match(catalogo, /timeZone:\s*'America\/Sao_Paulo'/);
+});
+
+test('página 404 personalizada respeita rota dedicada, reduced-motion e hierarquia sem eyebrow', () => {
+  assert.ok(fs.existsSync(path.join(raiz, 'frontend/public/ponte-404.gif')), 'GIF animado 404 deve existir em public/');
+  assert.ok(fs.existsSync(path.join(raiz, 'frontend/public/ponte-404.jpg')), 'Quadro estático 404 deve existir em public/');
+  assert.match(mainFonte, /pagina:\s*'naoEncontrada'/);
+  assert.match(pagina404Fonte, /prefers-reduced-motion:\s*reduce/);
+  assert.match(pagina404Fonte, /src="\/ponte-404\.gif"/);
+  assert.match(pagina404Fonte, /Ops! Esta ponte não leva a lugar nenhum\./);
+  assert.match(pagina404Fonte, /<div className="destaque-texto pagina-404-texto">\s*<h1/s);
+});
+
+test('home híbrida mantém h1 sem eyebrow, duas trilhas, chamada ODS 4 e pré-seleção de organização', () => {
+  assert.match(catalogo, /<div className="destaque-texto">\s*<h1 id="titulo-principal">/s);
+  assert.match(catalogo, /Como a Ponte funciona/);
+  assert.match(catalogo, /Para quem quer estudar/);
+  assert.match(catalogo, /Para organizações parceiras/);
+  assert.match(catalogo, /Sua organização oferece cursos gratuitos\?/);
+  assert.match(catalogo, /\/cadastro\?tipo=organizacao/);
+  assert.match(mainFonte, /tipoCadastro/);
+  assert.match(authFonte, /tipoInicial === 'ORGANIZACAO'/);
 });
