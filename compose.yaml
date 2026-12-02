@@ -1,6 +1,7 @@
 services:
   db:
     image: mysql:8.4
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_0900_ai_ci']
     environment:
       MYSQL_DATABASE: ponte
       MYSQL_USER: ponte
@@ -20,9 +21,15 @@ services:
       SPRING_DATASOURCE_USERNAME: ponte
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-ponte-demo-local}
       SPRING_PROFILES_ACTIVE: ${PONTE_PERFIL:-demo}
-      SPRING_FLYWAY_BASELINE_ON_MIGRATE: ${PONTE_BASELINE_ON_MIGRATE:-false}
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: ${PONTE_BASELINE_ON_MIGRATE:-true}
       SPRING_FLYWAY_BASELINE_VERSION: ${PONTE_BASELINE_VERSION:-1}
       SERVER_SERVLET_SESSION_COOKIE_SECURE: "false"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/saude"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
     depends_on:
       db:
         condition: service_healthy
@@ -31,7 +38,8 @@ services:
     ports:
       - "127.0.0.1:${PONTE_PORT:-4173}:8080"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
 
 volumes:
   dados:

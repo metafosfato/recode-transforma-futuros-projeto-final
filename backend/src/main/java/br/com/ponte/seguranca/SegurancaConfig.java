@@ -1,4 +1,4 @@
-package br.com.ponte;
+package br.com.ponte.seguranca;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +23,7 @@ import java.time.ZoneId;
 
 @Configuration
 @EnableWebSecurity
-class SegurancaConfig {
+public class SegurancaConfig {
     @Bean
     Clock clock() {
         return Clock.system(ZoneId.of("America/Sao_Paulo"));
@@ -60,6 +60,7 @@ class SegurancaConfig {
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .addFilterAfter(new RevalidacaoSessaoFilter(jdbc, repo), SecurityContextHolderFilter.class)
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/api/saude").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/catalogo", "/api/catalogo/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/cadastro", "/api/auth/logout").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/me", "/api/auth/csrf").permitAll()
@@ -68,7 +69,14 @@ class SegurancaConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/inscricoes/*").hasRole("ALUNO")
                         .requestMatchers(HttpMethod.GET, "/api/turmas/*/inscricoes").hasAnyRole("ADMIN", "ORGANIZACAO")
                         .requestMatchers(HttpMethod.PATCH, "/api/organizacoes/*/status").hasRole("ADMIN")
-                        .requestMatchers("/api/organizacoes", "/api/organizacoes/**", "/api/formacoes", "/api/formacoes/**", "/api/turmas", "/api/turmas/**").hasAnyRole("ADMIN", "ORGANIZACAO")
+                        .requestMatchers(
+                                "/api/organizacoes",
+                                "/api/organizacoes/**",
+                                "/api/formacoes",
+                                "/api/formacoes/**",
+                                "/api/turmas",
+                                "/api/turmas/**"
+                        ).hasAnyRole("ADMIN", "ORGANIZACAO")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(ex -> ex
@@ -76,13 +84,13 @@ class SegurancaConfig {
                             res.setStatus(401);
                             res.setCharacterEncoding(StandardCharsets.UTF_8.name());
                             res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            res.getWriter().write("{\"mensagem\":\"Faça login para continuar.\"}");
+                            res.getWriter().write("{\"mensagem\":\"Faça login para continuar.\",\"campos\":{}}");
                         })
                         .accessDeniedHandler((req, res, e) -> {
                             res.setStatus(403);
                             res.setCharacterEncoding(StandardCharsets.UTF_8.name());
                             res.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            res.getWriter().write("{\"mensagem\":\"Você não tem permissão para esta operação.\"}");
+                            res.getWriter().write("{\"mensagem\":\"Você não tem permissão para esta operação.\",\"campos\":{}}");
                         })
                 )
                 .build();

@@ -1,4 +1,4 @@
-package br.com.ponte;
+package br.com.ponte.auth;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,8 +15,8 @@ import java.util.Map;
 import java.util.OptionalLong;
 
 @Component
-class LimitadorTaxaAuth {
-    enum ResultadoLogin { SUCESSO, FALHA, ABORTADO }
+public class LimitadorTaxaAuth {
+    public enum ResultadoLogin { SUCESSO, FALHA, ABORTADO }
 
     private static final class Balde {
         final ArrayDeque<Instant> registros = new ArrayDeque<>();
@@ -33,7 +33,7 @@ class LimitadorTaxaAuth {
     private final Map<String, Integer> verificacoesEmAndamento = new HashMap<>();
 
     @Autowired
-    LimitadorTaxaAuth(
+    public LimitadorTaxaAuth(
             Clock clock,
             @Value("${ponte.ratelimit.login-email-max:5}") int loginEmailMax,
             @Value("${ponte.ratelimit.login-ip-max:30}") int loginIpMax,
@@ -49,7 +49,7 @@ class LimitadorTaxaAuth {
         this.maxChaves = Math.max(1, maxChaves);
     }
 
-    synchronized OptionalLong reservarLogin(String ip, String email) {
+    public synchronized OptionalLong reservarLogin(String ip, String email) {
         Instant agora = clock.instant();
         String chaveIp = chaveLoginIp(ip);
         String chaveEmail = chaveLoginEmail(email);
@@ -63,7 +63,7 @@ class LimitadorTaxaAuth {
         return OptionalLong.empty();
     }
 
-    synchronized void concluirLogin(String ip, String email, ResultadoLogin resultado) {
+    public synchronized void concluirLogin(String ip, String email, ResultadoLogin resultado) {
         String chaveIp = chaveLoginIp(ip);
         String chaveEmail = chaveLoginEmail(email);
         liberarVerificacao(chaveIp);
@@ -81,7 +81,7 @@ class LimitadorTaxaAuth {
         verificacoesEmAndamento.computeIfPresent(chave, (k, total) -> total == 1 ? null : total - 1);
     }
 
-    synchronized OptionalLong consumirCadastro(String ip) {
+    public synchronized OptionalLong consumirCadastro(String ip) {
         Instant agora = clock.instant();
         String chave = "cadastro:ip:" + normalizar(ip);
         Balde balde = obterBalde(chave, agora);
@@ -93,7 +93,7 @@ class LimitadorTaxaAuth {
         return OptionalLong.empty();
     }
 
-    synchronized int totalChavesAtivas() {
+    public synchronized int totalChavesAtivas() {
         return baldes.size();
     }
 

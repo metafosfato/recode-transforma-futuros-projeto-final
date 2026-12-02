@@ -1,0 +1,142 @@
+package br.com.ponte.catalogo;
+
+import br.com.ponte.compartilhado.JdbcMappers;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+@Repository
+public class CatalogoPublicoRepository {
+    private static final RowMapper<ItemCatalogoResponse> ITEM_MAPPER = (rs, rowNum) -> new ItemCatalogoResponse(
+            rs.getLong("id"),
+            rs.getLong("formacao_id"),
+            rs.getLong("organizacao_id"),
+            rs.getString("titulo"),
+            rs.getString("area"),
+            rs.getString("descricao"),
+            rs.getInt("carga_horaria"),
+            JdbcMappers.getLocalDate(rs, "inicio"),
+            rs.getString("horario"),
+            rs.getString("local_aula"),
+            rs.getString("modalidade"),
+            rs.getInt("vagas"),
+            rs.getInt("vagas_disponiveis"),
+            rs.getString("status"),
+            rs.getString("organizacao_nome"),
+            rs.getString("organizacao_cidade"),
+            rs.getString("organizacao_email"),
+            rs.getString("organizacao_telefone"),
+            rs.getBoolean("inscrito"),
+            JdbcMappers.getNullableLong(rs, "inscricao_id")
+    );
+
+    private static final String SELECT_ITEM_BASE = """
+            SELECT t.id,
+                   f.id AS formacao_id,
+                   o.id AS organizacao_id,
+                   f.titulo,
+                   f.area,
+                   f.descricao,
+                   f.carga_horaria,
+                   t.inicio,
+                   t.horario,
+                   t.local_aula,
+                   t.modalidade,
+                   t.vagas,
+                   GREATEST(0, CAST(t.vagas AS SIGNED) - COALESCE(ic.confirmadas, 0)) AS vagas_disponiveis,
+                   t.status,
+                   o.nome AS organizacao_nome,
+                   o.cidade AS organizacao_cidade,
+                   o.email AS organizacao_email,
+                   o.telefone AS organizacao_telefone,
+                   (minha.id IS NOT NULL) AS inscrito,
+                   minha.id AS inscricao_id
+            FROM turmas t
+            JOIN formacoes f ON f.id = t.formacao_id
+            JOIN organizacoes o ON o.id = f.organizacao_id
+            LEFT JOIN (
+                SELECT turma_id, COUNT(*) AS confirmadas
+                FROM inscricoes
+                WHERE status = 'CONFIRMADA'
+                GROUP BY turma_id
+            ) ic ON ic.turma_id = t.id
+            LEFT JOIN inscricoes minha
+              ON minha.turma_id = t.id
+             AND minha.usuario_id = :usuarioId
+             AND minha.status = 'CONFIRMADA'
+            """;
+
+    private final JdbcClient jdbc;
+
+    public CatalogoPublicoRepository(JdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public long contar(String whereSql, Map<String, Object> params) {
+        Long total = jdbc.sql("""
+                SELECT COUNT(*)
+                FROM turmas t
+                JOIN formacoes f ON f.id = t.formacao_id
+                JOIN organizacoes o ON o.id = f.organizacao_id
+                """ + whereSql)
+                .params(params)
+                .query(Long.class)
+                .single();
+        return total != null ? total : 0L;
+    }
+
+    public List<ItemCatalogoResponse> listarItens(
+            String whereSql,
+            Map<String, Object> params,
+            Long usuarioId,
+            int limit,
+            long offset
+    ) {
+        Map<String, Object> queryParams = new LinkedHashMap<>(params);
+        queryParams.put("usuarioId", usuarioId);
+        queryParams.put("limit", limit);
+        queryParams.put("offset", offset);
+
+        return jdbc.sql(SELECT_ITEM_BASE + whereSql + """
+                ORDER BY t.inicio ASC, t.id ASC
+                LIMIT :limit OFFSET :offset
+                """)
+                .params(queryParams)
+                .query(ITEM_MAPPER)
+                .list();
+    }
+
+    public List<String> listarAreas(LocalDate hoje) {
+        return jdbc.sql("""
+                SELECT DISTINCT f.area
+                FROM turmas t
+                JOIN formacoes f ON f.id = t.formacao_id
+                JOIN organizacoes o ON o.id = f.organizacao_id
+                WHERE o.status = 'APROVADA'
+                  AND t.inicio >= :hoje
+                  AND t.status <> 'CANCELADA'
+                ORDER BY f.area ASC
+                """)
+                .param("hoje", hoje)
+                .query(String.class)
+                .list();
+    }
+
+    public Optional<ItemCatalogoResponse> buscarDetalhe(long turmaId, Long usuarioId) {
+        return jdbc.sql(SELECT_ITEM_BASE + """
+                WHERE t.id = :turmaId
+                  AND o.status = 'APROVADA'
+                  AND t.status <> 'CANCELADA'
+                """)
+                .param("turmaId", turmaId)
+                .param("usuarioId", usuarioId)
+                .query(ITEM_MAPPER)
+                .optional();
+    }
+}

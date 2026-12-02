@@ -1,4 +1,4 @@
-package br.com.ponte;
+package br.com.ponte.seguranca;
 
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.AfterEach;

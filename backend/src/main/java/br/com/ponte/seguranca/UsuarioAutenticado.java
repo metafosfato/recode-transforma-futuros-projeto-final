@@ -1,4 +1,4 @@
-package br.com.ponte;
+package br.com.ponte.seguranca;
 
 import java.io.Serial;
 import java.io.Serializable;

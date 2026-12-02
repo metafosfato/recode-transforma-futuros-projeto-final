@@ -1,9 +1,11 @@
-package br.com.ponte;
+package br.com.ponte.seguranca;
 
+import br.com.ponte.compartilhado.JdbcMappers;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -19,10 +21,20 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
-class RevalidacaoSessaoFilter extends OncePerRequestFilter {
+public class RevalidacaoSessaoFilter extends OncePerRequestFilter {
     static final String ATTR_ORG_STATUS = RevalidacaoSessaoFilter.class.getName() + ".ORG_STATUS";
 
-    record EstadoUsuario(
+    private static final RowMapper<EstadoUsuario> ESTADO_MAPPER = (rs, rowNum) -> new EstadoUsuario(
+            rs.getLong("id"),
+            rs.getString("nome"),
+            rs.getString("email"),
+            UsuarioAutenticado.Papel.valueOf(rs.getString("papel")),
+            JdbcMappers.getNullableLong(rs, "organizacao_id"),
+            rs.getBoolean("ativo"),
+            rs.getString("organizacao_status")
+    );
+
+    public record EstadoUsuario(
             long id,
             String nome,
             String email,
@@ -35,25 +47,28 @@ class RevalidacaoSessaoFilter extends OncePerRequestFilter {
     private final Function<Long, Optional<EstadoUsuario>> buscadorUsuario;
     private final SecurityContextRepository contextRepo;
 
-    RevalidacaoSessaoFilter(JdbcClient jdbc, SecurityContextRepository contextRepo) {
+    public RevalidacaoSessaoFilter(JdbcClient jdbc, SecurityContextRepository contextRepo) {
         this.buscadorUsuario = id -> buscarNoBanco(jdbc, id);
         this.contextRepo = contextRepo;
     }
 
-    private RevalidacaoSessaoFilter(Function<Long, Optional<EstadoUsuario>> buscadorUsuario, SecurityContextRepository contextRepo) {
+    private RevalidacaoSessaoFilter(
+            Function<Long, Optional<EstadoUsuario>> buscadorUsuario,
+            SecurityContextRepository contextRepo
+    ) {
         this.buscadorUsuario = buscadorUsuario;
         this.contextRepo = contextRepo;
     }
 
-    static RevalidacaoSessaoFilter comBuscador(
+    public static RevalidacaoSessaoFilter comBuscador(
             Function<Long, Optional<EstadoUsuario>> buscadorUsuario,
             SecurityContextRepository contextRepo
     ) {
         return new RevalidacaoSessaoFilter(buscadorUsuario, contextRepo);
     }
 
-    static String statusOrganizacao(HttpServletRequest request) {
-        Object valor = request.getAttribute(ATTR_ORG_STATUS);
+    public static String statusOrganizacao(HttpServletRequest request) {
+        Object valor = request != null ? request.getAttribute(ATTR_ORG_STATUS) : null;
         return valor instanceof String texto ? texto : null;
     }
 
@@ -117,7 +132,7 @@ class RevalidacaoSessaoFilter extends OncePerRequestFilter {
                 WHERE u.id = :id
                 """)
                 .param("id", id)
-                .query(EstadoUsuario.class)
+                .query(ESTADO_MAPPER)
                 .optional();
     }
 }

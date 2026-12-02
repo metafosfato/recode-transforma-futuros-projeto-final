@@ -1,4 +1,4 @@
-package br.com.ponte;
+package br.com.ponte.auth;
 
 import org.junit.jupiter.api.Test;
 
@@ -7,9 +7,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.OptionalLong;
 
-import static br.com.ponte.LimitadorTaxaAuth.ResultadoLogin.ABORTADO;
-import static br.com.ponte.LimitadorTaxaAuth.ResultadoLogin.FALHA;
-import static br.com.ponte.LimitadorTaxaAuth.ResultadoLogin.SUCESSO;
+import static br.com.ponte.auth.LimitadorTaxaAuth.ResultadoLogin.ABORTADO;
+import static br.com.ponte.auth.LimitadorTaxaAuth.ResultadoLogin.FALHA;
+import static br.com.ponte.auth.LimitadorTaxaAuth.ResultadoLogin.SUCESSO;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
