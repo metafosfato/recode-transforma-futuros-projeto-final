@@ -1,6 +1,8 @@
 # Ponte de Aprendizagem
 
-![Animação de dois livros na apresentação da Ponte de Aprendizagem](docs/imagens/ponte-aprendizagem.gif)
+<p align="center">
+  <img src="docs/imagens/ponte-aprendizagem.gif" alt="Animação de dois livros na apresentação da Ponte de Aprendizagem" width="560">
+</p>
 
 A Ponte de Aprendizagem reúne formações gratuitas para pessoas com 18 anos ou mais. Estudantes encontram turmas por tema, cidade ou modalidade e podem se inscrever. Organizações gerenciam ofertas, horários, vagas e listas de inscritos.
 
@@ -10,7 +12,7 @@ Esta apresentação acompanha a branch `sprint-1/homologacao`.
 
 ## Como rodar
 
-Com Docker e Docker Compose instalados, execute na raiz do projeto:
+Com Docker e Docker Compose instalados, execute o comando na raiz do projeto.
 
 ```sh
 docker compose up --build -d
