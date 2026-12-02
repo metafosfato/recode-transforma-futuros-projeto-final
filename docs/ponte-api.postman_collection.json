@@ -1,0 +1,687 @@
+{
+  "info": {
+    "name": "Ponte de Aprendizagem — API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "API REST em Java 21, Spring Boot e MySQL para encontrar formações gratuitas para adultos (ODS 4).\n\nNa raiz do projeto, rode `docker compose up --build -d`. A variável `baseUrl` aponta para o proxy local. Use as contas fictícias do [guia de demonstração](https://github.com/metafosfato/recode-transforma-futuros-projeto-final/wiki/Uso-e-demonstracao) e preencha `email` e `senha` localmente no Postman.\n\nEnvie requisições individuais. Para autenticar, execute Obter token CSRF, Entrar e Obter token CSRF novamente. O Postman mantém o cookie no mesmo host. Renove o token depois de login, cadastro, logout ou troca de conta. Preencha os IDs nas variáveis ou use os IDs gravados pelas respostas de criação. Para testar a API publicada em https://ponte-aprendizagem-homologacao.vercel.app, use as consultas de catálogo. Faça testes de escrita no ambiente local com dados fictícios.\n\nRespostas de erro incluem `mensagem` e podem incluir `campos`. O servidor usa 400 para entrada inválida, 401 para ausência de autenticação, 403 para permissão ou CSRF inválido, 404 para recurso ausente e 409 para conflitos. Login e cadastro podem retornar 429 e `Retry-After`."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:4173",
+      "type": "string",
+      "description": "Endereço do proxy sem barra final"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "type": "string",
+      "description": "E-mail da conta local usada no login"
+    },
+    {
+      "key": "senha",
+      "value": "",
+      "type": "string",
+      "description": "Senha da conta local usada no login"
+    },
+    {
+      "key": "csrfHeader",
+      "value": "X-CSRF-TOKEN",
+      "type": "string"
+    },
+    {
+      "key": "csrfToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "catalogoTurmaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "organizacaoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "formacaoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "turmaId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inscricaoId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "inicioTurma",
+      "value": "2030-09-17",
+      "type": "string",
+      "description": "Data futura no formato AAAA-MM-DD"
+    }
+  ],
+  "item": [
+    {
+      "name": "Catálogo público",
+      "description": "Consultas disponíveis sem sessão.",
+      "item": [
+        {
+          "name": "Listar catálogo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/catalogo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "catalogo"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "informatica",
+                  "description": "Busca por título, área, cidade ou organização.",
+                  "disabled": true
+                },
+                {
+                  "key": "area",
+                  "value": "Tecnologia",
+                  "description": "Área da formação.",
+                  "disabled": true
+                },
+                {
+                  "key": "modalidade",
+                  "value": "ONLINE",
+                  "description": "ONLINE, PRESENCIAL ou HIBRIDA.",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "description": "Página inicial 0.",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "24",
+                  "description": "Entre 1 e 100 itens.",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "200 com `itens`, `areas`, `total`, `page` e `size`. Os filtros opcionais estão na aba Params. A primeira turma, quando existe, preenche `catalogoTurmaId`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const primeiraTurma = pm.response.json().itens[0];",
+                  "  if (primeiraTurma) pm.collectionVariables.set('catalogoTurmaId', primeiraTurma.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar turma do catálogo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/catalogo/{{catalogoTurmaId}}",
+            "description": "200 com detalhes, disponibilidade de vagas e indicador de inscrição para a sessão do aluno."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Sessão",
+      "description": "Use as credenciais e o cookie do mesmo ambiente. O token CSRF é exigido nas operações de escrita, inclusive para login, cadastro e logout.",
+      "item": [
+        {
+          "name": "Obter token CSRF",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/csrf",
+            "description": "200 com `headerName` e `token`. A coleção grava ambos para as requisições de escrita."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  const { headerName, token } = pm.response.json();",
+                  "  pm.collectionVariables.set('csrfHeader', headerName);",
+                  "  pm.collectionVariables.set('csrfToken', token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consultar sessão",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/auth/me",
+            "description": "200 com `autenticado` e `usuario`. Sem sessão, `autenticado` é falso."
+          }
+        },
+        {
+          "name": "Entrar",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"senha\": \"{{senha}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "200 com o perfil autenticado e cookie de sessão. Obtenha o token CSRF novamente após entrar."
+          }
+        },
+        {
+          "name": "Cadastrar aluno",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Pessoa de demonstração\",\n  \"email\": \"aluno+{{$timestamp}}@example.org\",\n  \"senha\": \"teste-local123\",\n  \"tipo\": \"ALUNO\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/auth/cadastro",
+            "description": "201 com o perfil autenticado. Use e-mail fictício único. Para cadastrar como `ORGANIZACAO`, informe também `organizacaoNome` e `cidade`. `telefone` é opcional. Obtenha o CSRF novamente após cadastrar."
+          }
+        },
+        {
+          "name": "Sair",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/logout",
+            "description": "204. Encerra a sessão."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Organizações",
+      "description": "Gestão para administradores e organizações. Organizações consultam e editam os próprios dados. A criação, a moderação e a exclusão pela gestão são restritas a administradores.",
+      "item": [
+        {
+          "name": "Listar organizações",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/organizacoes",
+            "description": "200 com as organizações acessíveis à sessão."
+          }
+        },
+        {
+          "name": "Consultar organização",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/organizacoes/{{organizacaoId}}",
+            "description": "200 com os dados da organização."
+          }
+        },
+        {
+          "name": "Criar organização",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Organização de demonstração\",\n  \"cidade\": \"Alegrete, RS\",\n  \"email\": \"organizacao@example.org\",\n  \"telefone\": \"(55) 99999-8888\",\n  \"status\": \"PENDENTE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/organizacoes",
+            "description": "201 com a organização e o cabeçalho `Location`. O status pode ser PENDENTE, APROVADA ou SUSPENSA."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"organizacaoId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar organização",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nome\": \"Organização de demonstração\",\n  \"cidade\": \"Santa Maria, RS\",\n  \"email\": \"organizacao@example.org\",\n  \"telefone\": \"(55) 99999-8888\",\n  \"status\": \"PENDENTE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/organizacoes/{{organizacaoId}}",
+            "description": "204. Ao editar como organização, o status é preservado."
+          }
+        },
+        {
+          "name": "Moderar organização",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"APROVADA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/organizacoes/{{organizacaoId}}/status",
+            "description": "204. O administrador pode aprovar, suspender ou voltar a organização para pendente."
+          }
+        },
+        {
+          "name": "Excluir organização",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/organizacoes/{{organizacaoId}}",
+            "description": "204. Cadastros vinculados podem impedir a exclusão."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Formações",
+      "description": "Administradores gerenciam todas as formações. Organizações têm acesso restrito às próprias ofertas.",
+      "item": [
+        {
+          "name": "Listar formações",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/formacoes",
+            "description": "200 com as formações acessíveis à sessão."
+          }
+        },
+        {
+          "name": "Consultar formação",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/formacoes/{{formacaoId}}",
+            "description": "200 com os dados da formação."
+          }
+        },
+        {
+          "name": "Criar formação",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacaoId\": {{organizacaoId}},\n  \"titulo\": \"Tecnologia na prática\",\n  \"area\": \"Tecnologia\",\n  \"descricao\": \"Curso introdutório\",\n  \"cargaHoraria\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/formacoes",
+            "description": "201 com a formação e o cabeçalho `Location`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"formacaoId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar formação",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"organizacaoId\": {{organizacaoId}},\n  \"titulo\": \"Tecnologia na prática\",\n  \"area\": \"Tecnologia\",\n  \"descricao\": \"Curso introdutório\",\n  \"cargaHoraria\": 16\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/formacoes/{{formacaoId}}",
+            "description": "204."
+          }
+        },
+        {
+          "name": "Excluir formação",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/formacoes/{{formacaoId}}",
+            "description": "204. Turmas vinculadas podem impedir a exclusão."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Turmas",
+      "description": "Administradores gerenciam todas as turmas. Organizações têm acesso restrito às próprias ofertas.",
+      "item": [
+        {
+          "name": "Listar turmas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/turmas",
+            "description": "200 com as turmas acessíveis à sessão."
+          }
+        },
+        {
+          "name": "Consultar turma",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/turmas/{{turmaId}}",
+            "description": "200 com os dados da turma e suas vagas."
+          }
+        },
+        {
+          "name": "Criar turma",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formacaoId\": {{formacaoId}},\n  \"inicio\": \"{{inicioTurma}}\",\n  \"horario\": \"Quartas, 19h às 21h\",\n  \"localAula\": \"Rua Central, 100 – Sala 2\",\n  \"modalidade\": \"PRESENCIAL\",\n  \"vagas\": 10,\n  \"status\": \"ABERTA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/turmas",
+            "description": "201 com a turma e o cabeçalho `Location`. Informe o local de aula nas modalidades PRESENCIAL e HIBRIDA."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"turmaId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Editar turma",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"formacaoId\": {{formacaoId}},\n  \"inicio\": \"{{inicioTurma}}\",\n  \"horario\": \"Quartas, 19h às 21h\",\n  \"localAula\": \"Rua Central, 100 – Sala 2\",\n  \"modalidade\": \"PRESENCIAL\",\n  \"vagas\": 12,\n  \"status\": \"ABERTA\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/turmas/{{turmaId}}",
+            "description": "204. O limite de vagas deve respeitar as inscrições ativas."
+          }
+        },
+        {
+          "name": "Excluir turma",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/turmas/{{turmaId}}",
+            "description": "204. Uma turma com inscrições ativas não pode ser excluída."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inscrições",
+      "description": "O aluno gerencia as próprias inscrições. Administradores e a organização responsável consultam os inscritos de uma turma.",
+      "item": [
+        {
+          "name": "Inscrever-se na turma",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/turmas/{{turmaId}}/inscricoes",
+            "description": "201 com o ID e a quantidade restante de vagas. Use uma sessão de aluno e uma turma aberta de organização aprovada, com vagas."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set(\"inscricaoId\", pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Listar minhas inscrições",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/minhas-inscricoes",
+            "description": "200 com as inscrições do aluno autenticado."
+          }
+        },
+        {
+          "name": "Listar inscritos da turma",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/turmas/{{turmaId}}/inscricoes",
+            "description": "200 com os inscritos da turma. Use sessão de administrador ou da organização responsável."
+          }
+        },
+        {
+          "name": "Cancelar inscrição",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "{{csrfHeader}}",
+                "value": "{{csrfToken}}",
+                "type": "text"
+              }
+            ],
+            "url": "{{baseUrl}}/api/inscricoes/{{inscricaoId}}",
+            "description": "204. Use a sessão do aluno titular da inscrição."
+          }
+        }
+      ]
+    }
+  ]
+}

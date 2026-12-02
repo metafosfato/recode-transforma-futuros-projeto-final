@@ -20,6 +20,10 @@ docker compose up --build -d
 
 Abra o [catálogo local](http://127.0.0.1:4173). O ambiente de demonstração inclui dados fictícios. Consulte o [guia de uso](https://github.com/metafosfato/recode-transforma-futuros-projeto-final/wiki/Uso-e-demonstracao) para acessar as contas de demonstração e testar os três cadastros.
 
+## API no Postman
+
+Importe a [coleção da API](docs/ponte-api.postman_collection.json) no Postman e siga as instruções da coleção para autenticar e testar os endpoints no ambiente local.
+
 ## Wiki do projeto
 
 A [wiki da Ponte de Aprendizagem](https://github.com/metafosfato/recode-transforma-futuros-projeto-final/wiki) reúne os guias de uso e demonstração, ambiente local e testes, arquitetura e API e implantação de homologação.
