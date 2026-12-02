@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from './api';
+import type { FormEvent } from 'react';
+import { api, ErroApi, extrairMensagemErro } from '../../shared/api/httpClient';
+import { padraoEmail } from '../../shared/formatadores/texto';
+import type { RespostaAuthSessao, TipoCadastro, UsuarioAutenticado } from '../../shared/types/dominio';
 
-const padraoEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function formatarEsperaCurta(segundos) {
+function formatarEsperaCurta(segundos: number): string {
   if (segundos >= 60) {
     const min = Math.floor(segundos / 60);
     const seg = segundos % 60;
@@ -12,7 +13,7 @@ function formatarEsperaCurta(segundos) {
   return `${segundos}s`;
 }
 
-function formatarEsperaExtenso(segundos) {
+function formatarEsperaExtenso(segundos: number): string {
   if (segundos >= 60) {
     const min = Math.ceil(segundos / 60);
     return min === 1 ? '1 minuto' : `${min} minutos`;
@@ -32,7 +33,7 @@ function useContagemRegressiva() {
     return () => clearInterval(id);
   }, [ativo]);
 
-  const iniciar = useCallback((segundos) => {
+  const iniciar = useCallback((segundos: number) => {
     setSegundosRestantes(Math.max(1, Math.ceil(segundos)));
   }, []);
 
@@ -43,24 +44,31 @@ function useContagemRegressiva() {
   return { segundosRestantes, iniciar, limpar };
 }
 
-export function Entrar({ voltarPara, avisoSessao, aoAutenticar, aoNavegar }) {
+export interface EntrarProps {
+  voltarPara: string | null;
+  avisoSessao: string;
+  aoAutenticar: (usuario: UsuarioAutenticado, voltarPara: string | null) => void;
+  aoNavegar: (destino: string) => void;
+}
+
+export function Entrar({ voltarPara, avisoSessao, aoAutenticar, aoNavegar }: EntrarProps) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [erros, setErros] = useState({});
+  const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const { segundosRestantes, iniciar, limpar } = useContagemRegressiva();
-  const emailRef = useRef(null);
+  const emailRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     emailRef.current?.focus();
   }, []);
 
-  async function enviar(event) {
+  async function enviar(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (segundosRestantes > 0) return;
     setErroGeral('');
-    const novosErros = {};
+    const novosErros: Record<string, string> = {};
     const emailLimpo = email.trim();
 
     if (!emailLimpo || !padraoEmail.test(emailLimpo)) {
@@ -79,21 +87,23 @@ export function Entrar({ voltarPara, avisoSessao, aoAutenticar, aoNavegar }) {
 
     setOcupado(true);
     try {
-      const resposta = await api('auth/login', {
+      const resposta = await api<RespostaAuthSessao>('auth/login', {
         metodo: 'POST',
         dados: { email: emailLimpo, senha },
       });
       aoAutenticar(resposta.usuario, voltarPara);
     } catch (falha) {
-      if (falha.status === 429 && falha.retryAfter) {
+      if (falha instanceof ErroApi && falha.status === 429 && falha.retryAfter) {
         iniciar(falha.retryAfter);
         setErroGeral(
-          `Muitas tentativas de login. Aguarde ${formatarEsperaExtenso(falha.retryAfter)} ou revise o e-mail informado.`
+          `Muitas tentativas de login. Aguarde ${formatarEsperaExtenso(falha.retryAfter)} ou revise o e-mail informado.`,
         );
       } else {
-        setErroGeral(falha.message);
+        setErroGeral(extrairMensagemErro(falha));
       }
-      if (falha.campos) setErros(falha.campos);
+      if (falha instanceof ErroApi && falha.campos) {
+        setErros(falha.campos);
+      }
     } finally {
       setOcupado(false);
     }
@@ -190,25 +200,32 @@ export function Entrar({ voltarPara, avisoSessao, aoAutenticar, aoNavegar }) {
   );
 }
 
-export function Cadastro({ tipoInicial = 'ALUNO', voltarPara, aoAutenticar, aoNavegar }) {
-  const [tipo, setTipo] = useState(() => (tipoInicial === 'ORGANIZACAO' ? 'ORGANIZACAO' : 'ALUNO'));
+export interface CadastroProps {
+  tipoInicial?: TipoCadastro;
+  voltarPara: string | null;
+  aoAutenticar: (usuario: UsuarioAutenticado, voltarPara: string | null) => void;
+  aoNavegar: (destino: string) => void;
+}
+
+export function Cadastro({ tipoInicial = 'ALUNO', voltarPara, aoAutenticar, aoNavegar }: CadastroProps) {
+  const [tipo, setTipo] = useState<TipoCadastro>(() => (tipoInicial === 'ORGANIZACAO' ? 'ORGANIZACAO' : 'ALUNO'));
   const [nome, setNome] = useState('');
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [organizacaoNome, setOrganizacaoNome] = useState('');
   const [cidade, setCidade] = useState('');
   const [telefone, setTelefone] = useState('');
-  const [erros, setErros] = useState({});
+  const [erros, setErros] = useState<Record<string, string>>({});
   const [erroGeral, setErroGeral] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const { segundosRestantes, iniciar } = useContagemRegressiva();
-  const nomeRef = useRef(null);
+  const nomeRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     nomeRef.current?.focus();
   }, []);
 
-  function limparErro(campo) {
+  function limparErro(campo: string): void {
     setErros(prev => {
       if (!prev[campo]) return prev;
       const next = { ...prev };
@@ -217,11 +234,11 @@ export function Cadastro({ tipoInicial = 'ALUNO', voltarPara, aoAutenticar, aoNa
     });
   }
 
-  async function enviar(event) {
+  async function enviar(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (segundosRestantes > 0) return;
     setErroGeral('');
-    const novos = {};
+    const novos: Record<string, string> = {};
 
     if (!nome.trim()) novos.nome = 'Informe seu nome.';
     if (!email.trim() || !padraoEmail.test(email.trim())) novos.email = 'Informe um e-mail válido.';
@@ -235,14 +252,14 @@ export function Cadastro({ tipoInicial = 'ALUNO', voltarPara, aoAutenticar, aoNa
     if (Object.keys(novos).length > 0) {
       setErros(novos);
       const ordem = ['nome', 'email', 'senha', 'organizacaoNome', 'cidade'];
-      const primeiro = ordem.find(c => novos[c]);
+      const primeiro = ordem.find(c => Boolean(novos[c]));
       if (primeiro) document.getElementById(`cad-${primeiro}`)?.focus();
       return;
     }
 
     setOcupado(true);
     try {
-      const resposta = await api('auth/cadastro', {
+      const resposta = await api<RespostaAuthSessao>('auth/cadastro', {
         metodo: 'POST',
         dados: {
           tipo,
@@ -256,15 +273,17 @@ export function Cadastro({ tipoInicial = 'ALUNO', voltarPara, aoAutenticar, aoNa
       });
       aoAutenticar(resposta.usuario, voltarPara);
     } catch (falha) {
-      if (falha.status === 429 && falha.retryAfter) {
+      if (falha instanceof ErroApi && falha.status === 429 && falha.retryAfter) {
         iniciar(falha.retryAfter);
         setErroGeral(
-          `Muitas tentativas de cadastro. Aguarde ${formatarEsperaExtenso(falha.retryAfter)} e tente novamente.`
+          `Muitas tentativas de cadastro. Aguarde ${formatarEsperaExtenso(falha.retryAfter)} e tente novamente.`,
         );
       } else {
-        setErroGeral(falha.message);
+        setErroGeral(extrairMensagemErro(falha));
       }
-      if (falha.campos) setErros(falha.campos);
+      if (falha instanceof ErroApi && falha.campos) {
+        setErros(falha.campos);
+      }
     } finally {
       setOcupado(false);
     }

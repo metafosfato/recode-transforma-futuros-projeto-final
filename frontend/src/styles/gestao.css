@@ -1,0 +1,234 @@
+.gestao { padding-top: 2.8rem; }
+
+.gestao-intro {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  padding: 1.25rem 1.35rem;
+  margin-bottom: 1.65rem;
+}
+
+.gestao h1 {
+  font-size: clamp(2.15rem, 5.5vw, 4rem);
+  letter-spacing: -0.03em;
+  margin-bottom: .45rem;
+}
+
+.gestao-intro p { color: var(--suave); max-width: 52ch; }
+.gestao-ajuda { margin-top: .5rem; font-size: .94rem; }
+
+.navegar-recursos {
+  display: flex;
+  gap: .6rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--borda);
+  margin-bottom: 1.5rem;
+  padding-bottom: .85rem;
+}
+
+.navegar-recursos button { min-height: 2.75rem; }
+
+.navegar-recursos button[aria-selected='true'],
+.navegar-recursos button[aria-pressed='true'] {
+  background: var(--verde);
+  color: var(--primario-texto);
+  border-color: var(--verde);
+}
+
+.contador-aba {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.55rem;
+  padding: .1rem .42rem;
+  border-radius: .35rem;
+  background: var(--superficie-2);
+  color: var(--tinta);
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.navegar-recursos button[aria-selected='true'] .contador-aba,
+.navegar-recursos button[aria-pressed='true'] .contador-aba {
+  background: var(--superficie);
+  color: var(--tinta);
+}
+
+.barra-gestao {
+  display: grid;
+  gap: .38rem;
+  margin-bottom: 1rem;
+}
+
+.busca-linha {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .65rem;
+  align-items: center;
+}
+
+.busca-linha input { flex: 1 1 16rem; max-width: 28rem; }
+
+.aviso-prerequisito {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  background: var(--superficie-2);
+  margin-bottom: 1rem;
+}
+
+.editor,
+.confirmacao {
+  padding: 1.15rem;
+  border: 1px solid var(--borda);
+  background: var(--superficie);
+  border-radius: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.editor h2,
+.confirmacao h2 {
+  margin-bottom: 1rem;
+  font-size: 1.45rem;
+  letter-spacing: -0.025em;
+}
+
+.editor fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .95rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.editor .campo-formulario:has(textarea) { grid-column: 1 / -1; }
+.editor .botoes { grid-column: 1 / -1; }
+.confirmacao p { margin-bottom: .75rem; overflow-wrap: anywhere; }
+
+.tabela {
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  background: var(--superficie);
+}
+
+table { border-collapse: collapse; width: 100%; min-width: 36rem; text-align: left; }
+
+td, th {
+  padding: .75rem .9rem;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: middle;
+}
+
+th {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+td {
+  overflow-wrap: anywhere;
+}
+
+td.acoes,
+td.numerico {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+thead { background: var(--superficie-2); }
+tbody tr:last-child td { border-bottom: 0; }
+td.acoes { display: table-cell; }
+td.acoes button { font-size: .86rem; min-height: 2.75rem; }
+td.acoes button + button { margin-inline-start: .45rem; }
+
+.painel-inscritos .secao-cabecalho {
+  margin-bottom: .75rem;
+}
+
+.lista-inscritos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .6rem;
+}
+
+.lista-inscritos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .85rem;
+  padding: .65rem .85rem;
+  border: 1px solid var(--borda);
+  border-radius: .5rem;
+  background: var(--papel);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 47rem) {
+  .gestao { margin-top: 1.9rem; padding-top: 0; }
+
+  .tabela { border: 0; background: transparent; overflow-x: visible; }
+  .tabela table,
+  .tabela thead,
+  .tabela tbody,
+  .tabela tr,
+  .tabela td { display: block; width: 100%; min-width: 0; }
+
+  .tabela thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tabela tbody { display: grid; gap: .85rem; }
+
+  .tabela tr {
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    border-radius: 0.75rem;
+    padding: .95rem 1rem;
+    display: grid;
+    gap: .65rem;
+  }
+
+  .tabela td {
+    border-bottom: 0;
+    padding: 0;
+    display: grid;
+    gap: .15rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tabela td::before {
+    content: attr(data-rotulo);
+    font-size: .76rem;
+    font-weight: 700;
+    color: var(--suave);
+    text-transform: uppercase;
+    letter-spacing: .04em;
+  }
+
+  .tabela td.acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    padding-top: .55rem;
+    border-top: 1px solid var(--borda);
+  }
+
+  .tabela td.acoes::before { flex: 1 0 100%; }
+  .tabela td.acoes button { flex: 1 1 7.5rem; margin: 0; }
+  td.acoes button + button { margin-inline-start: 0; }
+}

@@ -1,0 +1,68 @@
+:root {
+  --papel: #edf3ef;
+  --superficie: #fbfdfb;
+  --superficie-2: #dfece3;
+  --tinta: #132a22;
+  --suave: #3d594e;
+  --verde: #1b4d3b;
+  --verde-hover: #13382b;
+  --primario-texto: #fbfdfb;
+  --borda: #c8d7ce;
+  --borda-controle: #5f7a6e;
+  --amarelo: #efc764;
+  --perigo: #8c2d1f;
+  --perigo-bg: #8c2d1f;
+  --perigo-hover: #752418;
+  --perigo-texto: #fbfdfb;
+  --alerta: #fbe3dc;
+  --destaque-fundo: #17382c;
+  --destaque-texto: #edf3ef;
+  --cta-texto: #132a22;
+  --desabilitado-fundo: #e4ece7;
+  --desabilitado-borda: #b2c3b9;
+  --desabilitado-texto: #435c52;
+  --selecao-fundo: #1b4d3b;
+  --selecao-texto: #fbfdfb;
+  --scroll-thumb: #9ab3a6;
+  --scroll-track: #e1ebe4;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --corpo: 'DM Sans', sans-serif;
+  --titulos: 'Bricolage Grotesque', Georgia, serif;
+  color-scheme: light dark;
+  font: 400 1rem/1.55 var(--corpo);
+  background: var(--papel);
+  color: var(--tinta);
+  accent-color: var(--verde);
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+  scrollbar-width: thin;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --papel: #0e1b16;
+    --superficie: #152720;
+    --superficie-2: #1f382e;
+    --tinta: #eaf3ee;
+    --suave: #a6c1b5;
+    --verde: #6ad0a6;
+    --verde-hover: #83dcb7;
+    --primario-texto: #0c2018;
+    --borda: #284237;
+    --borda-controle: #6f9282;
+    --perigo: #ff9b8a;
+    --perigo-bg: #b33022;
+    --perigo-hover: #992519;
+    --perigo-texto: #fffdf7;
+    --alerta: #3a1a17;
+    --destaque-fundo: #17382c;
+    --destaque-texto: #edf3ef;
+    --cta-texto: #132a22;
+    --desabilitado-fundo: #192d25;
+    --desabilitado-borda: #39574b;
+    --desabilitado-texto: #9db8ac;
+    --selecao-fundo: #6ad0a6;
+    --selecao-texto: #0c2018;
+    --scroll-thumb: #3c5f50;
+    --scroll-track: #12221c;
+  }
+}

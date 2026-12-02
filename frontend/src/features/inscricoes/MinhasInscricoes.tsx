@@ -1,75 +1,95 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from './api';
-import { dataCurta, modalidades, numeroCurto } from './Catalogo';
+import { api, extrairMensagemErro, isAbortError } from '../../shared/api/httpClient';
+import { dataCurta, modalidades, numeroCurto } from '../../shared/formatadores/texto';
+import type { MinhaInscricaoItem, StatusInscricaoExibicao } from '../../shared/types/dominio';
+import { DialogoModal } from '../../shared/ui/DialogoModal';
 
-const rotulosStatus = {
+const rotulosStatus: Record<StatusInscricaoExibicao, string> = {
   CONFIRMADA: 'Confirmada',
   CANCELADA: 'Cancelada',
   TURMA_CANCELADA: 'Turma cancelada',
 };
 
-export function MinhasInscricoes({ aoNavegar, aoMudarInscricoes }) {
-  const [itens, setItens] = useState([]);
+export interface MinhasInscricoesProps {
+  aoNavegar: (destino: string) => void;
+  aoMudarInscricoes?: () => void;
+}
+
+export function MinhasInscricoes({ aoNavegar, aoMudarInscricoes }: MinhasInscricoesProps) {
+  const [itens, setItens] = useState<MinhaInscricaoItem[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [mensagem, setMensagem] = useState('');
-  const [cancelando, setCancelando] = useState(null);
+  const [cancelando, setCancelando] = useState<MinhaInscricaoItem | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
-  const cancelarBtnRef = useRef(null);
-  const gatilhoRef = useRef(null);
-  const statusRef = useRef(null);
+  const cancelarBtnRef = useRef<HTMLButtonElement | null>(null);
+  const gatilhoRef = useRef<HTMLButtonElement | null>(null);
+  const statusRef = useRef<HTMLParagraphElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const carregar = useCallback(async () => {
+    abortRef.current?.abort();
+    const controlador = new AbortController();
+    abortRef.current = controlador;
+
     setErro('');
     setCarregando(true);
     try {
-      const lista = await api('minhas-inscricoes');
+      const lista = await api<MinhaInscricaoItem[]>('minhas-inscricoes', { signal: controlador.signal });
       setItens(lista);
     } catch (falha) {
-      setErro(falha.message);
+      if (!isAbortError(falha)) {
+        setErro(extrairMensagemErro(falha));
+      }
     } finally {
-      setCarregando(false);
+      if (!controlador.signal.aborted) {
+        setCarregando(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     void carregar();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [carregar]);
 
   useEffect(() => {
-    if (cancelando) cancelarBtnRef.current?.focus();
-  }, [cancelando]);
-
-  useEffect(() => {
-    if (mensagem) statusRef.current?.focus();
+    if (mensagem) {
+      statusRef.current?.focus();
+    }
   }, [mensagem]);
 
-  function restaurarFoco() {
+  function restaurarFoco(): void {
     requestAnimationFrame(() => {
       if (gatilhoRef.current?.isConnected) {
         gatilhoRef.current.focus();
+      } else {
+        statusRef.current?.focus();
       }
       gatilhoRef.current = null;
     });
   }
 
-  async function confirmarCancelamento() {
+  async function confirmarCancelamento(): Promise<void> {
     if (!cancelando) return;
+    const alvo = cancelando;
     setErro('');
     setMensagem('');
     setOcupado(true);
     try {
-      await api(`inscricoes/${cancelando.id}`, { metodo: 'DELETE' });
+      await api<void>(`inscricoes/${alvo.id}`, { metodo: 'DELETE' });
       setItens(atual => atual.map(item => (
-        item.id === cancelando.id ? { ...item, status: 'CANCELADA' } : item
+        item.id === alvo.id ? { ...item, status: 'CANCELADA' } : item
       )));
       setCancelando(null);
       setMensagem('Inscrição cancelada. A vaga voltou a ficar disponível no catálogo.');
       aoMudarInscricoes?.();
     } catch (falha) {
       setCancelando(null);
-      setErro(falha.message);
+      setErro(extrairMensagemErro(falha));
       restaurarFoco();
     } finally {
       setOcupado(false);
@@ -91,21 +111,18 @@ export function MinhasInscricoes({ aoNavegar, aoMudarInscricoes }) {
       {erro && (
         <div className="aviso erro" role="alert">
           {erro}{' '}
-          <button type="button" onClick={carregar}>Tentar novamente</button>
+          <button type="button" onClick={() => void carregar()}>Tentar novamente</button>
         </div>
       )}
 
       {cancelando && (
-        <div
-          className="confirmacao"
-          role="region"
-          aria-labelledby="titulo-cancelar-inscricao"
-          onKeyDown={e => {
-            if (e.key === 'Escape' && !ocupado) {
-              e.preventDefault();
-              setCancelando(null);
-              restaurarFoco();
-            }
+        <DialogoModal
+          tituloId="titulo-cancelar-inscricao"
+          ocupado={ocupado}
+          focoInicialRef={cancelarBtnRef}
+          aoFechar={() => {
+            setCancelando(null);
+            restaurarFoco();
           }}
         >
           <p id="titulo-cancelar-inscricao">
@@ -127,12 +144,12 @@ export function MinhasInscricoes({ aoNavegar, aoMudarInscricoes }) {
               type="button"
               className="perigo"
               disabled={ocupado}
-              onClick={confirmarCancelamento}
+              onClick={() => void confirmarCancelamento()}
             >
               {ocupado ? 'Cancelando…' : 'Confirmar cancelamento'}
             </button>
           </div>
-        </div>
+        </DialogoModal>
       )}
 
       {carregando ? (
@@ -155,13 +172,13 @@ export function MinhasInscricoes({ aoNavegar, aoMudarInscricoes }) {
         <div className="grade-ofertas">
           {itens.map(item => {
             const turmaCancelada = item.turmaStatus === 'CANCELADA';
-            const status = turmaCancelada ? 'TURMA_CANCELADA' : item.status;
+            const status: StatusInscricaoExibicao = turmaCancelada ? 'TURMA_CANCELADA' : item.status;
 
             return (
               <article key={item.id} className="cartao">
                 <div className="cartao-cabecalho">
                   <span className={status === 'CONFIRMADA' ? 'selo-status ativa' : 'selo-status inativa'}>
-                    {rotulosStatus[status] ?? status}
+                    {rotulosStatus[status]}
                   </span>
                   <span>{modalidades[item.modalidade] ?? item.modalidade}</span>
                 </div>

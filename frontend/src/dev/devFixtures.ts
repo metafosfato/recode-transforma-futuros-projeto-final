@@ -1,3 +1,5 @@
+import type { DadosGestao, Formacao, Modalidade, Organizacao, Turma } from '../shared/types/dominio';
+
 const prefixoDesc =
   'Formação prática voltada para pessoas adultas que buscam autonomia digital, organização financeira e atendimento ao público em negócios locais com apoio da equipe ';
 // `prefixoDesc.length` é 158: colocar a sequência ZWJ logo após garante que `slice(0, 160)` corte no meio dos code points
@@ -5,16 +7,17 @@ const descricaoComEmojiNoCorte =
   `${prefixoDesc}👩🏽‍💻 presencial e remota.\n\nInclui texto literal <script>alert(1)</script> &amp; **negrito** para validar escape seguro, além de exercícios semanais acompanhados por mentoria comunitária até a apresentação final dos projetos em grupo para avaliação coletiva.`;
 
 const hojeBase = new Date();
-function dataFutura(dias) {
-  const d = new Date(hojeBase.getTime() + dias * 86400000);
+
+function dataFutura(dias: number): string {
+  const d = new Date(hojeBase.getTime() + dias * 86_400_000);
   return d.toISOString().slice(0, 10);
 }
 
-function criarMilRegistros() {
-  const areas = ['Tecnologia', 'Carreira', 'Empreendedorismo', 'Cidadania Digital', 'Economia Solidária'];
-  const mods = ['ONLINE', 'PRESENCIAL', 'HIBRIDA'];
+function criarMilRegistros(): DadosGestao {
+  const areas = ['Tecnologia', 'Carreira', 'Empreendedorismo', 'Cidadania Digital', 'Economia Solidária'] as const;
+  const mods: readonly Modalidade[] = ['ONLINE', 'PRESENCIAL', 'HIBRIDA'];
 
-  const organizacoes = Array.from({ length: 40 }, (_, i) => ({
+  const organizacoes: Organizacao[] = Array.from({ length: 40 }, (_, i) => ({
     id: i + 1,
     nome: `Organização Comunitária Polo ${String(i + 1).padStart(2, '0')}`,
     cidade: `Cidade Região ${i + 1}, RS`,
@@ -23,17 +26,20 @@ function criarMilRegistros() {
     status: 'APROVADA',
   }));
 
-  const formacoes = Array.from({ length: 120 }, (_, i) => ({
-    id: i + 1,
-    organizacaoId: (i % 40) + 1,
-    titulo: `Formação Modular de Capacitação ${String(i + 1).padStart(3, '0')}`,
-    area: areas[i % areas.length],
-    cargaHoraria: 16 + (i % 6) * 8,
-    descricao: `Turmas estruturadas em encontros práticos para jovens e adultos sobre ${areas[i % areas.length].toLocaleLowerCase('pt-BR')} no polo ${i + 1}.`,
-  }));
+  const formacoes: Formacao[] = Array.from({ length: 120 }, (_, i) => {
+    const area = areas[i % areas.length] ?? 'Tecnologia';
+    return {
+      id: i + 1,
+      organizacaoId: (i % 40) + 1,
+      titulo: `Formação Modular de Capacitação ${String(i + 1).padStart(3, '0')}`,
+      area,
+      cargaHoraria: 16 + (i % 6) * 8,
+      descricao: `Turmas estruturadas em encontros práticos para jovens e adultos sobre ${area.toLocaleLowerCase('pt-BR')} no polo ${i + 1}.`,
+    };
+  });
 
-  const turmas = Array.from({ length: 1000 }, (_, i) => {
-    const modalidade = mods[i % mods.length];
+  const turmas: Turma[] = Array.from({ length: 1000 }, (_, i) => {
+    const modalidade = mods[i % mods.length] ?? 'ONLINE';
     const vagas = 10 + (i % 45);
     return {
       id: i + 1,
@@ -51,7 +57,14 @@ function criarMilRegistros() {
   return { organizacoes, formacoes, turmas };
 }
 
-export const FIXTURES_DEV = {
+export interface FixturesDevMap {
+  worst: DadosGestao;
+  empty: DadosGestao;
+  one: DadosGestao;
+  readonly huge: DadosGestao;
+}
+
+export const FIXTURES_DEV: FixturesDevMap = {
   worst: {
     organizacoes: [
       {

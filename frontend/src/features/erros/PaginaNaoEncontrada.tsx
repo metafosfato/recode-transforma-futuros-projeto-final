@@ -1,4 +1,10 @@
-export function PaginaNaoEncontrada({ podeVoltar, aoNavegar, aoVoltar }) {
+export interface PaginaNaoEncontradaProps {
+  podeVoltar: boolean;
+  aoNavegar: (destino: string) => void;
+  aoVoltar: () => void;
+}
+
+export function PaginaNaoEncontrada({ podeVoltar, aoNavegar, aoVoltar }: PaginaNaoEncontradaProps) {
   return (
     <section className="limite destaque pagina-404" aria-labelledby="titulo-404">
       <div className="destaque-texto pagina-404-texto">
