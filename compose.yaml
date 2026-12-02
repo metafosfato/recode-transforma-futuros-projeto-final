@@ -8,9 +8,8 @@ services:
       MYSQL_RANDOM_ROOT_PASSWORD: 'yes'
     volumes:
       - dados:/var/lib/mysql
-      - ./db:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" ponte -e "SELECT COUNT(*) FROM turmas"']
+      test: [CMD-SHELL, 'MYSQL_PWD="$$MYSQL_PASSWORD" mysql -h 127.0.0.1 -u "$$MYSQL_USER" ponte -e "SELECT 1"']
       interval: 3s
       timeout: 5s
       retries: 35
@@ -20,6 +19,10 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/ponte
       SPRING_DATASOURCE_USERNAME: ponte
       SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-ponte-demo-local}
+      SPRING_PROFILES_ACTIVE: ${PONTE_PERFIL:-demo}
+      SPRING_FLYWAY_BASELINE_ON_MIGRATE: ${PONTE_BASELINE_ON_MIGRATE:-false}
+      SPRING_FLYWAY_BASELINE_VERSION: ${PONTE_BASELINE_VERSION:-1}
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "false"
     depends_on:
       db:
         condition: service_healthy
