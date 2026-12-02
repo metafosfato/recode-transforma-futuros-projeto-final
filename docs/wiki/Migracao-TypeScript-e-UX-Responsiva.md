@@ -33,19 +33,19 @@ Todo o código-fonte do frontend (`React 19.3.1` + `Vite 8.4.0`) foi migrado par
 
 | Critério / Mecanismo | Implementação e medição verificada |
 | --- | --- |
-| Contraste no botão primário (SC 1.4.3) | Tema claro: `#1b4d3b` (fundo) / `#fbfdfb` (texto) -> **~9,4:1** (>= 4.5:1). Tema escuro: `#6ad0a6` (fundo) / `#0c2018` (texto) -> **~9,6:1** (>= 4.5:1) |
+| Contraste no botão primário (SC 1.4.3) | Tema claro: `#1b4d3b` (fundo) / `#fbfdfb` (texto) -> **9,46:1 (~9,5:1)** (>= 4.5:1). Tema escuro: `#6ad0a6` (fundo) / `#0c2018` (texto) -> **9,05:1 (~9,1:1)** (>= 4.5:1) |
 | Contraste em ações destrutivas, desabilitados e bordas | `.perigo` (`#8c2d1f`/`#fbfdfb` claro e `#b33022`/`#fffdf7` escuro >= 4.5:1); estados `:disabled` com tokens dedicados (sem `opacity` cega); `--borda-controle` >= 3:1 (SC 1.4.11) |
 | Alvos de toque e zoom (SC 2.5.8 / 1.4.4) | Altura mínima de `44px` (`2.75rem`) nos controles, `touch-action: manipulation`, `:hover` estritamente dentro de `@media (hover: hover) and (pointer: fine)` e `viewport` sem `user-scalable=no` |
 | WAI-ARIA APG Tabs por teclado (SC 2.1.1 / 4.1.2) | Painel de gestão com `role="tablist"`, `role="tab"`, `role="tabpanel"`, `tabIndex` alternante e navegação por `ArrowRight`, `ArrowLeft`, `Home` e `End` movendo o foco |
 | Restauração de foco e anúncios (SC 2.4.3 / 4.1.3) | Modais movem foco ao abrir e restauram ao fechar com `Escape`; após exclusão de item, o foco move para `statusRef` ou `novoBotaoRef` (nunca `document.body`). Erros de campo ficam fora do `<label>` e feedbacks usam `role="status"` / `role="alert"` |
 | Redução de movimento (SC 2.3.3) | `@media (prefers-reduced-motion: reduce)` remove `scroll-behavior` e `transform`, preservando transições suaves de cor/estado e quadro estático na página 404 |
 
-> **Recomendação complementar:** os testes automatizados em `Vitest 3.2.x` + Testing Library, os guardrails de `testes/frontend.test.mjs` e o detector de UI (`impeccable detect`) validam semântica ARIA, tokens de contraste, foco e navegação por teclado em ambiente simulado/estático. **A validação manual com leitores de tela reais (NVDA no Windows e VoiceOver no macOS/iOS) permanece recomendada como etapa complementar.**
+> **Recomendação complementar:** os testes automatizados em `Vitest 5.1.2` + Testing Library, os guardrails de `testes/frontend.test.mjs` e o detector de UI (`impeccable detect`) validam semântica ARIA, tokens de contraste, foco e navegação por teclado em ambiente simulado/estático. **A validação manual com leitores de tela reais (NVDA no Windows e VoiceOver no macOS/iOS) permanece recomendada como etapa complementar.**
 
 ## Como executar e validar
 
 ```sh
-# Verificação de tipos, testes unitários/componentes (Vitest 3.2.x) e build de produção
+# Verificação de tipos, testes unitários/componentes (Vitest 5.1.2) e build de produção
 cd frontend && npm ci && npm run typecheck && npm test && npm run build
 
 # Guardrails estáticos no código e no bundle de produção + suíte E2E (a partir da raiz)

@@ -71,7 +71,7 @@ No frontend (`React 19.3.1`, `TypeScript 5.9.3`, `Vite 8.4.0`), o código foi es
 | Camada | Comando | Escopo exato |
 | --- | --- | --- |
 | Unitários/Web Backend (`JUnit Jupiter 6.0.3`) | `mvn -B clean test package` (via container Maven + Java 21) | Limitador de taxa, filtro de sessão, paginação `Integer.MAX_VALUE`, frações `24.5` -> `400`, TOCTOU `404` e `ProblemDetail` |
-| Unitários/Componentes Frontend (`Vitest 3.2.x`) | `cd frontend && npm ci && npm run typecheck && npm test && npm run build` | Máquina de estados (`gestaoReducer`), falha de `GET` pós-mutação sem duplicar `POST`/`PUT`, paginação e `popstate`, frações na UI, WAI-ARIA Tabs por teclado, foco pós-exclusão e ausência de `AbortSignal.any` |
+| Unitários/Componentes Frontend (`Vitest 5.1.2`) | `cd frontend && npm ci && npm run typecheck && npm test && npm run build` | Máquina de estados (`gestaoReducer`), falha de `GET` pós-mutação sem duplicar `POST`/`PUT`, paginação e `popstate`, frações na UI, WAI-ARIA Tabs por teclado, foco pós-exclusão e ausência de `AbortSignal.any` |
 | Guardrails estáticos (`node:test`) | `node --test testes/frontend.test.mjs` | Regras CSS mobile-native, `:hover` protegido, tokens de contraste, fontes locais, `viewport`, `Intl.Segmenter` e limpeza do bundle `frontend/dist` |
 | E2E HTTP + Persistência (`node:test`) | `node --test testes/catalogo.test.mjs testes/seguranca.test.mjs` | Exercitam o sistema real pelo proxy Nginx (`http://127.0.0.1:4173`) contra Spring Boot e MySQL (`GET /api/saude`, catálogo público com criação de fixture própria em `2030-09-17`, busca sem acento, CRUDs, CSRF, RBAC, frações, corrida `Promise.all`, escape de `LIKE` e `429`) |
 

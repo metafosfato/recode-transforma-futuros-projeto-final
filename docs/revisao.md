@@ -16,14 +16,14 @@ Documentação complementar disponível na [Wiki local](wiki/Home.md), incluindo
 ## Versões verificadas da stack
 
 - **Backend:** `Java 21`, `Spring Boot 4.1.3`, `JUnit Jupiter 6.0.3`, `MySQL 8.4`, `Flyway (V1–V6)`.
-- **Frontend:** `React 19.3.1`, `TypeScript 5.9.3`, `Vite 8.4.0`, `Vitest 3.2.x`.
+- **Frontend:** `React 19.3.1`, `TypeScript 5.9.3`, `Vite 8.4.0`, `Vitest 5.1.2`.
 - **Ambiente Node.js:** `Node.js >= 22 (testado em Node 24 LTS)`.
 
 ## Acessibilidade WCAG 2.2 AA implementada e medida
 
 - **Contraste >= 4.5:1 no botão primário e ações destrutivas:**
-  - Tema claro: `#1b4d3b` (fundo) sobre `#fbfdfb` (texto), razão medida de **~9,4:1**.
-  - Tema escuro: `#6ad0a6` (fundo) sobre `#0c2018` (texto), razão medida de **~9,6:1**.
+  - Tema claro: `#1b4d3b` (fundo) sobre `#fbfdfb` (texto), razão medida de **9,46:1 (~9,5:1)**.
+  - Tema escuro: `#6ad0a6` (fundo) sobre `#0c2018` (texto), razão medida de **9,05:1 (~9,1:1)**.
   - Botões `.perigo`, estados `:disabled` com tokens dedicados (sem opacidade cega) e bordas de controle `--borda-controle` (>= 3:1 para WCAG SC 1.4.11).
 - **Alvos de toque e interação:** altura mínima de `44px` (`2.75rem`) em controles interativos, `touch-action: manipulation`, `:hover` isolado em `@media (hover: hover) and (pointer: fine)` e ausência de bloqueio de zoom na tag `viewport`.
 - **WAI-ARIA APG Tabs completo:** painel de gestão com `role="tablist"`, `role="tab"`, `role="tabpanel"`, `tabIndex` alternante (roving tabindex) e navegação pelas teclas `ArrowRight`, `ArrowLeft`, `Home` e `End` movendo o foco entre abas.
@@ -38,7 +38,7 @@ Documentação complementar disponível na [Wiki local](wiki/Home.md), incluindo
    docker run --rm -v "${PWD}/backend:/app" -v ponte-maven-cache:/root/.m2 -w /app maven:3.9-eclipse-temurin-21 mvn -B clean test package
    ```
    Valida limite de taxa, filtro de revalidação de sessão, paginação sem overflow (`page = Integer.MAX_VALUE`), rejeição de frações em campos inteiros (`24.5` -> `400`), prevenção de TOCTOU (`0` linhas -> `404`) e formato `ProblemDetail`.
-2. **Frontend (TypeScript, Vitest 3.2.x e Vite 8.4.0):**
+2. **Frontend (TypeScript, Vitest 5.1.2 e Vite 8.4.0):**
    ```sh
    cd frontend && npm ci && npm run typecheck && npm test && npm run build
    ```

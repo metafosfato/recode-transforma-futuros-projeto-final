@@ -14,7 +14,7 @@ Projeto final do programa Transforma Futuros da Recode, alinhado ao **ODS 4 — 
 | --- | --- |
 | Backend | `Java 21`, `Spring Boot 4.1.3`, `JUnit Jupiter 6.0.3` |
 | Banco e migrações | `MySQL 8.4`, `Flyway (V1–V6)` |
-| Frontend | `React 19.3.1`, `TypeScript 5.9.3`, `Vite 8.4.0`, `Vitest 3.2.x` |
+| Frontend | `React 19.3.1`, `TypeScript 5.9.3`, `Vite 8.4.0`, `Vitest 5.1.2` |
 | Runtime Node (tooling/testes) | `Node.js >= 22 (testado em Node 24 LTS)` |
 
 ## Como rodar

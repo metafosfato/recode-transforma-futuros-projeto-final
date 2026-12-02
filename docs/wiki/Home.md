@@ -25,7 +25,7 @@ Documentação técnica da **Ponte de Aprendizagem**, catálogo aberto de forma�
 | Biblioteca UI | `React 19.3.1` |
 | Tipagem estática | `TypeScript 5.9.3` |
 | Empacotador | `Vite 8.4.0` |
-| Testes Frontend | `Vitest 3.2.x` |
+| Testes Frontend | `Vitest 5.1.2` |
 | Runtime JavaScript | `Node.js >= 22 (testado em Node 24 LTS)` |
 
 ## Ambiente local e contas de demonstração
