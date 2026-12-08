@@ -107,6 +107,31 @@ test('saúde, catálogo público sem dependência de datas V4, RBAC, três CRUDs
     assert.equal(infoAplicada.vagasDisponiveis, 30);
     assert.ok(infoAplicada.horario);
 
+    const { dados: buscaPorArea } = await anonimo.chamar('catalogo?area=Tecnologia&size=100', 200);
+    assert.ok(buscaPorArea.itens.some(item => item.id === turmaCatalogo.id));
+    assert.ok(buscaPorArea.itens.every(item => item.area === 'Tecnologia'));
+
+    const { dados: buscaPorModalidade } = await anonimo.chamar('catalogo?modalidade=online&size=100', 200);
+    assert.ok(buscaPorModalidade.itens.some(item => item.id === turmaCatalogo.id));
+    assert.ok(buscaPorModalidade.itens.every(item => item.modalidade === 'ONLINE'));
+
+    const filtros = `q=${sufixo}&area=Tecnologia&modalidade=online&size=1`;
+    const { dados: buscaCombinada } = await anonimo.chamar(`catalogo?${filtros}`, 200);
+    assert.deepEqual(buscaCombinada.itens.map(item => item.id), [turmaCatalogo.id]);
+    assert.equal(buscaCombinada.total, 1);
+
+    const { dados: paginaVazia } = await anonimo.chamar(`catalogo?${filtros}&page=1`, 200);
+    assert.deepEqual(paginaVazia.itens, []);
+    assert.equal(paginaVazia.total, 1);
+    assert.deepEqual(paginaVazia.areas, catInicial.areas);
+
+    const { dados: modalidadeDistinta } = await anonimo.chamar(
+      `catalogo?q=${sufixo}&area=Tecnologia&modalidade=PRESENCIAL`, 200,
+    );
+    assert.deepEqual(modalidadeDistinta.itens, []);
+    assert.equal(modalidadeDistinta.total, 0);
+    assert.deepEqual(modalidadeDistinta.areas, catInicial.areas);
+
     const { dados: detalhePublico } = await anonimo.chamar(`catalogo/${turmaCatalogo.id}`, 200);
     assert.equal(detalhePublico.id, turmaCatalogo.id);
     assert.equal(detalhePublico.titulo, tituloComAcento);

@@ -8,11 +8,18 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
 @Repository
 public class CatalogoPublicoRepository {
+    private static final String FILTRO_VISIBILIDADE_LISTA = """
+            WHERE o.status = 'APROVADA'
+              AND t.inicio >= :hoje
+              AND t.status <> 'CANCELADA'
+            """;
+
     private static final RowMapper<ItemCatalogoResponse> ITEM_MAPPER = (rs, rowNum) -> new ItemCatalogoResponse(
             rs.getLong("id"),
             rs.getLong("formacao_id"),
@@ -78,7 +85,40 @@ public class CatalogoPublicoRepository {
         this.jdbc = jdbc;
     }
 
-    public long contar(String whereSql, Map<String, Object> params) {
+    public CatalogoResponse listar(CatalogoFiltroQuery filtro, LocalDate hoje, Long usuarioId) {
+        StringBuilder where = new StringBuilder(FILTRO_VISIBILIDADE_LISTA);
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("hoje", hoje);
+
+        if (filtro.area() != null) {
+            where.append(" AND f.area = :area");
+            params.put("area", filtro.area());
+        }
+        if (filtro.modalidade() != null) {
+            where.append(" AND t.modalidade = :modalidade");
+            params.put("modalidade", filtro.modalidade());
+        }
+        if (filtro.q() != null) {
+            where.append("""
+                     AND (LOWER(f.titulo) LIKE :q ESCAPE '!'
+                       OR LOWER(f.area) LIKE :q ESCAPE '!'
+                       OR LOWER(o.cidade) LIKE :q ESCAPE '!'
+                       OR LOWER(o.nome) LIKE :q ESCAPE '!')
+                    """);
+            params.put("q", "%" + escaparLike(filtro.q().toLowerCase(Locale.ROOT)) + "%");
+        }
+
+        String whereSql = where.toString();
+        long total = contar(whereSql, params);
+        long offset = (long) filtro.page() * filtro.size();
+        List<ItemCatalogoResponse> itens = offset >= total
+                ? List.of()
+                : listarItens(whereSql, params, usuarioId, filtro.size(), offset);
+
+        return new CatalogoResponse(itens, listarAreas(hoje), total, filtro.page(), filtro.size());
+    }
+
+    private long contar(String whereSql, Map<String, Object> params) {
         Long total = jdbc.sql("""
                 SELECT COUNT(*)
                 FROM turmas t
@@ -91,7 +131,7 @@ public class CatalogoPublicoRepository {
         return total != null ? total : 0L;
     }
 
-    public List<ItemCatalogoResponse> listarItens(
+    private List<ItemCatalogoResponse> listarItens(
             String whereSql,
             Map<String, Object> params,
             Long usuarioId,
@@ -103,7 +143,7 @@ public class CatalogoPublicoRepository {
         queryParams.put("limit", limit);
         queryParams.put("offset", offset);
 
-        return jdbc.sql(SELECT_ITEM_BASE + whereSql + """
+        return jdbc.sql(SELECT_ITEM_BASE + whereSql + "\n" + """
                 ORDER BY t.inicio ASC, t.id ASC
                 LIMIT :limit OFFSET :offset
                 """)
@@ -112,15 +152,13 @@ public class CatalogoPublicoRepository {
                 .list();
     }
 
-    public List<String> listarAreas(LocalDate hoje) {
+    private List<String> listarAreas(LocalDate hoje) {
         return jdbc.sql("""
                 SELECT DISTINCT f.area
                 FROM turmas t
                 JOIN formacoes f ON f.id = t.formacao_id
                 JOIN organizacoes o ON o.id = f.organizacao_id
-                WHERE o.status = 'APROVADA'
-                  AND t.inicio >= :hoje
-                  AND t.status <> 'CANCELADA'
+                """ + FILTRO_VISIBILIDADE_LISTA + """
                 ORDER BY f.area ASC
                 """)
                 .param("hoje", hoje)
@@ -138,5 +176,12 @@ public class CatalogoPublicoRepository {
                 .param("usuarioId", usuarioId)
                 .query(ITEM_MAPPER)
                 .optional();
+    }
+
+    static String escaparLike(String texto) {
+        return texto
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
     }
 }

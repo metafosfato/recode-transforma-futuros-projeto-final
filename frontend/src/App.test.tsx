@@ -272,6 +272,13 @@ describe('App integração (mutações, paginação determinística e popstate)'
     await screen.findByText('Python Comunitário');
     expect(window.location.search).toContain('q=py');
 
+    await act(async () => {
+      window.history.pushState(null, '', '/');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    await screen.findByText('Formação 1');
+    expect(screen.getByRole('button', { name: 'Mostrar mais turmas' })).toBeEnabled();
+
     // 3. popstate atualiza filtros na UI e resultados
     await act(async () => {
       window.history.pushState(null, '', '/?q=python&area=Carreira&modalidade=ONLINE');

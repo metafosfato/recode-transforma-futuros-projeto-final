@@ -32,8 +32,4 @@ public class CatalogoPublicoController {
     ItemCatalogoResponse detalhe(@PathVariable long turmaId, Authentication auth) {
         return service.detalhe(turmaId, auth);
     }
-
-    static String escaparLike(String texto) {
-        return CatalogoPublicoService.escaparLike(texto);
-    }
 }

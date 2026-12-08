@@ -3,6 +3,7 @@ import { Cadastro, Entrar } from './features/auth/Auth';
 import { Catalogo } from './features/catalogo/Catalogo';
 import { DetalheTurma } from './features/catalogo/DetalheTurma';
 import { construirUrlCatalogo, filtrosIguais, lerFiltrosDaUrl } from './features/catalogo/filtrosUrl';
+import { TAMANHO_PAGINA_CATALOGO, useCatalogo } from './features/catalogo/useCatalogo';
 import { PaginaNaoEncontrada } from './features/erros/PaginaNaoEncontrada';
 import { Gestao } from './features/gestao/Gestao';
 import { MinhasInscricoes } from './features/inscricoes/MinhasInscricoes';
@@ -10,7 +11,6 @@ import {
   api,
   ErroApi,
   extrairMensagemErro,
-  isAbortError,
   registrarTratadorSessaoExpirada,
 } from './shared/api/httpClient';
 import { hojeSaoPaulo, simplificar } from './shared/formatadores/texto';
@@ -25,7 +25,6 @@ import type {
   RecursoGestao,
   RegistroGestao,
   RespostaAuthMe,
-  RespostaCatalogo,
   RespostaCriacaoInscricao,
   ResultadoMutacao,
   StatusOrganizacao,
@@ -36,7 +35,6 @@ import type {
 } from './shared/types/dominio';
 
 const vazio: DadosGestao = { organizacoes: [], formacoes: [], turmas: [] };
-const TAMANHO_PAGINA_CATALOGO = 24;
 const DEBOUNCE_BUSCA_MS = 200;
 
 const SeletorFixtureDevLazy = import.meta.env.DEV
@@ -57,13 +55,6 @@ interface RotaInterpretada {
   turmaId: number | null;
   voltar: string | null;
   tipoCadastro: TipoCadastro;
-}
-
-interface EstadoCatalogo {
-  itens: ItemCatalogo[];
-  areas: string[];
-  total: number;
-  paginaCarregada: number;
 }
 
 function chaveAcessoGestao(usuario: UsuarioAutenticado | null): string | null {
@@ -155,15 +146,6 @@ export function App() {
 
   const [filtrosPendentes, setFiltrosPendentes] = useState<FiltrosCatalogo>(() => lerFiltrosDaUrl(location.search));
   const [filtrosAplicados, setFiltrosAplicados] = useState<FiltrosCatalogo>(() => lerFiltrosDaUrl(location.search));
-  const [catalogoEstado, setCatalogoEstado] = useState<EstadoCatalogo>({
-    itens: [],
-    areas: [],
-    total: 0,
-    paginaCarregada: -1,
-  });
-  const [totalGeral, setTotalGeral] = useState(0);
-  const [carregandoPaginaZero, setCarregandoPaginaZero] = useState(true);
-  const [carregandoMais, setCarregandoMais] = useState(false);
   const [erroCatalogo, setErroCatalogo] = useState('');
   const [avisoCatalogo, setAvisoCatalogo] = useState('');
   const [ocupadoInscricaoId, setOcupadoInscricaoId] = useState<number | null>(null);
@@ -181,8 +163,6 @@ export function App() {
   const usuarioRef = useRef(usuario);
   const rotaTextoRef = useRef(rotaTexto);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const catalogoAbortRef = useRef<AbortController | null>(null);
-  const catalogoSeqRef = useRef(0);
 
   usuarioRef.current = usuario;
   rotaTextoRef.current = rotaTexto;
@@ -191,6 +171,8 @@ export function App() {
   const rota = useMemo(() => interpretarRota(rotaTexto), [rotaTexto]);
   const chaveGestao = chaveAcessoGestao(usuario);
   const filtroPendenteDiferente = !filtrosIguais(filtrosPendentes, filtrosAplicados);
+  const { catalogoEstado, totalGeral, carregamento, carregarCatalogo, carregarMais, registrarInscricao } =
+    useCatalogo(filtrosAplicados, emFixture, setErroCatalogo);
 
   useEffect(() => {
     if (!import.meta.env.DEV || modoDev === 'demo') return undefined;
@@ -198,7 +180,6 @@ export function App() {
     void import('./dev/devFixtures').then(({ FIXTURES_DEV }) => {
       if (!ativo) return;
       setDadosSimulados(structuredClone(FIXTURES_DEV[modoDev]));
-      setCarregandoPaginaZero(false);
     });
     return () => {
       ativo = false;
@@ -272,7 +253,6 @@ export function App() {
     if (debounceTimerRef.current !== null) {
       clearTimeout(debounceTimerRef.current);
     }
-    catalogoAbortRef.current?.abort();
   }, []);
 
   useEffect(() => {
@@ -298,68 +278,9 @@ export function App() {
     };
   }, [emFixture]);
 
-  const carregarCatalogo = useCallback(async (page = 0, anexar = false) => {
-    if (emFixture) return;
-
-    if (!anexar) {
-      catalogoAbortRef.current?.abort();
-    }
-
-    const controlador = new AbortController();
-    catalogoAbortRef.current = controlador;
-    const seq = ++catalogoSeqRef.current;
-
-    setErroCatalogo('');
-    if (anexar) {
-      setCarregandoMais(true);
-    } else {
-      setCarregandoPaginaZero(true);
-    }
-
-    try {
-      const qLimpo = filtrosAplicados.q.trim();
-      const semFiltro = !qLimpo && !filtrosAplicados.area && !filtrosAplicados.modalidade;
-      const params = new URLSearchParams();
-      if (qLimpo) params.set('q', qLimpo);
-      if (filtrosAplicados.area) params.set('area', filtrosAplicados.area);
-      if (filtrosAplicados.modalidade) params.set('modalidade', filtrosAplicados.modalidade);
-      params.set('page', String(page));
-      params.set('size', String(TAMANHO_PAGINA_CATALOGO));
-
-      const res = await api<RespostaCatalogo>(`catalogo?${params.toString()}`, {
-        signal: controlador.signal,
-      });
-
-      if (controlador.signal.aborted || seq !== catalogoSeqRef.current) return;
-
-      if (semFiltro) {
-        setTotalGeral(res.total);
-      }
-      setCatalogoEstado(atual => ({
-        itens: anexar ? [...atual.itens, ...res.itens] : res.itens,
-        areas: res.areas,
-        total: res.total,
-        paginaCarregada: res.page,
-      }));
-    } catch (erro) {
-      if (controlador.signal.aborted || isAbortError(erro) || seq !== catalogoSeqRef.current) {
-        return;
-      }
-      setErroCatalogo(extrairMensagemErro(erro));
-    } finally {
-      if (seq === catalogoSeqRef.current) {
-        if (anexar) {
-          setCarregandoMais(false);
-        } else {
-          setCarregandoPaginaZero(false);
-        }
-      }
-    }
-  }, [emFixture, filtrosAplicados]);
-
   useEffect(() => {
     if (!emFixture && sessaoPronta && rota.pagina === 'catalogo') {
-      void carregarCatalogo(0, false);
+      void carregarCatalogo();
     }
   }, [carregarCatalogo, emFixture, rota.pagina, sessaoPronta, usuario]);
 
@@ -473,16 +394,7 @@ export function App() {
     setOcupadoInscricaoId(turmaId);
     try {
       const criada = await api<RespostaCriacaoInscricao>(`turmas/${turmaId}/inscricoes`, { metodo: 'POST' });
-      setCatalogoEstado(atual => ({
-        ...atual,
-        itens: atual.itens.map(item => (item.id === turmaId ? {
-          ...item,
-          inscrito: true,
-          inscricaoId: criada.id,
-          vagasDisponiveis: criada.vagasDisponiveis,
-          status: criada.vagasDisponiveis === 0 ? 'LOTADA' : item.status,
-        } : item)),
-      }));
+      registrarInscricao(turmaId, criada);
       setAvisoCatalogo('Inscrição confirmada! Veja os detalhes em "Minhas inscrições".');
       return criada;
     } catch (erro) {
@@ -703,11 +615,7 @@ export function App() {
       setLimiteFixture(atual => atual + TAMANHO_PAGINA_CATALOGO);
       return;
     }
-    if (carregandoPaginaZero || carregandoMais || filtroPendenteDiferente) {
-      return;
-    }
-    const proximaPagina = Math.max(0, catalogoEstado.paginaCarregada) + 1;
-    void carregarCatalogo(proximaPagina, true);
+    if (!filtroPendenteDiferente) carregarMais();
   }
 
   function renderizarConteudo() {
@@ -796,7 +704,7 @@ export function App() {
       return (
         <MinhasInscricoes
           aoNavegar={navegar}
-          aoMudarInscricoes={() => void carregarCatalogo(0, false)}
+          aoMudarInscricoes={() => void carregarCatalogo()}
         />
       );
     }
@@ -864,8 +772,8 @@ export function App() {
         areas={areasVisiveis}
         total={totalVisivel}
         totalGeral={totalAbertas}
-        carregando={!emFixture && carregandoPaginaZero}
-        carregandoMais={!emFixture && carregandoMais}
+        carregando={!emFixture && carregamento === 'inicial'}
+        carregandoMais={!emFixture && carregamento === 'mais'}
         filtroPendenteDiferente={!emFixture && filtroPendenteDiferente}
         usuario={usuario}
         filtros={filtrosPendentes}
