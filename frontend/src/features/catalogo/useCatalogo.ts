@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, extrairMensagemErro, isAbortError } from '../../shared/api/httpClient';
-import type { FiltrosCatalogo, ItemCatalogo, RespostaCatalogo, RespostaCriacaoInscricao } from '../../shared/types/dominio';
+import type { FiltrosCatalogo, ItemCatalogo, RespostaCatalogo } from './catalogo.types';
+import type { RespostaCriacaoInscricao } from '../../shared/types/inscricoes';
 
 export const TAMANHO_PAGINA_CATALOGO = 24;
 

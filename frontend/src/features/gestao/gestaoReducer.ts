@@ -1,4 +1,6 @@
-import type { InscritoTurma, RecursoGestao, RegistroGestao, Turma } from '../../shared/types/dominio';
+import type { InscritoTurma } from '../../shared/types/inscricoes';
+import type { RecursoGestao, RegistroGestao } from './gestao.types';
+import type { Turma } from '../../shared/types/ofertas';
 import { TAMANHO_LOTE_TABELA } from './configRecursos';
 
 export type PainelGestao =

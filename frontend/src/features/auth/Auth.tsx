@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, ErroApi, extrairMensagemErro } from '../../shared/api/httpClient';
 import { padraoEmail } from '../../shared/formatadores/texto';
-import type { RespostaAuthSessao, TipoCadastro, UsuarioAutenticado } from '../../shared/types/dominio';
+import type { RespostaAuthSessao, TipoCadastro, UsuarioAutenticado } from '../../shared/types/sessao';
 
 function formatarEsperaCurta(segundos: number): string {
   if (segundos >= 60) {

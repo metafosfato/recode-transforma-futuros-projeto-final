@@ -1,5 +1,8 @@
 package br.com.ponte.organizacao;
 
+import br.com.ponte.organizacao.dto.AlterarStatusOrganizacaoCommand;
+import br.com.ponte.organizacao.dto.OrganizacaoResponse;
+import br.com.ponte.organizacao.dto.SalvarOrganizacaoCommand;
 import br.com.ponte.seguranca.AutenticacaoContexto;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

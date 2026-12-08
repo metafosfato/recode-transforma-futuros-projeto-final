@@ -1,6 +1,8 @@
 package br.com.ponte.turma;
 
-import br.com.ponte.compartilhado.JdbcMappers;
+import br.com.ponte.infraestrutura.jdbc.JdbcMappers;
+import br.com.ponte.turma.dto.SalvarTurmaCommand;
+import br.com.ponte.turma.dto.TurmaResponse;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

@@ -6,10 +6,10 @@ Voltar para a [Home da Wiki](Home.md) · Ver [Arquitetura e Padrões](Arquitetur
 
 Todo o código-fonte do frontend (`React 19.3.1` + `Vite 8.4.0`) foi migrado para `.ts` e `.tsx` sob configuração estrita (`strict: true`, `noUncheckedIndexedAccess: true`, `noImplicitOverride: true`), eliminando acessos não verificados a índices e contratos implícitos entre API e interface:
 
-- **`shared/`:** contratos de domínio (`dominio.ts`), cliente HTTP (`httpClient.ts`), formatação (`texto.ts` com `Intl.Segmenter` e `Intl.NumberFormat('pt-BR')`) e componente `DialogoModal.tsx`.
+- **`shared/`** reúne os contratos de sessão, ofertas e inscrições, o cliente `httpClient.ts`, o formatador `texto.ts` e o componente `DialogoModal.tsx`.
 - **`features/`:** módulos independentes para `catalogo/`, `gestao/` (FSM em `gestaoReducer.ts` + registro de campos por `Map` O(1)), `auth/`, `inscricoes/` e `erros/` (`PaginaNaoEncontrada.tsx`).
-- **`styles/`:** folhas separadas (`tokens.css`, `base.css`, `catalogo.css`, `gestao.css`, `auth.css`) preservando rigorosamente os tokens de cor, tipografia e interação de [DESIGN.md](../../DESIGN.md).
-- **`dev/`:** `devFixtures.ts` carregado estritamente atrás de `import.meta.env.DEV`; o build de produção (`npm run build`) não inclui fixtures nem o toggle `?data=worst|empty|one|huge`.
+- **Estilos.** As folhas globais ficam em `app/styles/` e `auth.css` fica em `features/auth/`. Os tokens de cor, tipografia e interação seguem as diretrizes de [DESIGN.md](../../DESIGN.md).
+- **`app/dev/`** reúne as fixtures e o seletor `?data=worst|empty|one|huge`, carregados em execução apenas com `import.meta.env.DEV`.
 
 ## Fontes locais e Nginx endurecido
 

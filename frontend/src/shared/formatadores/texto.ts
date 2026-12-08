@@ -1,4 +1,4 @@
-import type { Modalidade } from '../types/dominio';
+import type { Modalidade } from '../types/ofertas';
 
 export const modalidades: Record<Modalidade, string> = {
   ONLINE: 'Online',

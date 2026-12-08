@@ -1,4 +1,7 @@
-import type { RespostaCsrf } from '../types/dominio';
+interface RespostaCsrf {
+  headerName: string;
+  token: string;
+}
 
 export type MetodoHttp = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 

@@ -1,6 +1,8 @@
 package br.com.ponte.organizacao;
 
-import br.com.ponte.compartilhado.JdbcMappers;
+import br.com.ponte.infraestrutura.jdbc.JdbcMappers;
+import br.com.ponte.organizacao.dto.OrganizacaoResponse;
+import br.com.ponte.organizacao.dto.SalvarOrganizacaoCommand;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

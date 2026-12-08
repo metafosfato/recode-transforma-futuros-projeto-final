@@ -1,6 +1,9 @@
 package br.com.ponte.organizacao;
 
 import br.com.ponte.compartilhado.ErroCampoException;
+import br.com.ponte.organizacao.dto.AlterarStatusOrganizacaoCommand;
+import br.com.ponte.organizacao.dto.OrganizacaoResponse;
+import br.com.ponte.organizacao.dto.SalvarOrganizacaoCommand;
 import br.com.ponte.seguranca.RevalidacaoSessaoFilter;
 import br.com.ponte.seguranca.UsuarioAutenticado;
 import jakarta.servlet.http.HttpServletRequest;

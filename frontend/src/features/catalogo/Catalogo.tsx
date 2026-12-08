@@ -7,13 +7,10 @@ import {
   numeroCurto,
   resumirTexto,
 } from '../../shared/formatadores/texto';
-import type {
-  FiltrosCatalogo,
-  ItemCatalogo,
-  Modalidade,
-  RespostaCriacaoInscricao,
-  UsuarioAutenticado,
-} from '../../shared/types/dominio';
+import type { FiltrosCatalogo, ItemCatalogo } from './catalogo.types';
+import type { Modalidade } from '../../shared/types/ofertas';
+import type { RespostaCriacaoInscricao } from '../../shared/types/inscricoes';
+import type { UsuarioAutenticado } from '../../shared/types/sessao';
 import { AcaoInscricao } from './AcaoInscricao';
 
 interface CartaoTurmaProps {

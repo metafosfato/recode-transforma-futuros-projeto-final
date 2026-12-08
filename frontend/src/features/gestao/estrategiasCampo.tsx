@@ -1,6 +1,7 @@
 import type { ChangeEvent, ReactNode } from 'react';
 import { hojeSaoPaulo, padraoEmail } from '../../shared/formatadores/texto';
-import type { DadosGestao, RegistroGestao, UsuarioAutenticado } from '../../shared/types/dominio';
+import type { DadosGestao, RegistroGestao } from './gestao.types';
+import type { UsuarioAutenticado } from '../../shared/types/sessao';
 import { obterValorCampo } from './configRecursos';
 import type { CampoConfig } from './configRecursos';
 

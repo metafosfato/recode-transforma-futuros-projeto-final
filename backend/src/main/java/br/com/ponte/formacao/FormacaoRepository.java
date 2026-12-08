@@ -1,6 +1,8 @@
 package br.com.ponte.formacao;
 
-import br.com.ponte.compartilhado.JdbcMappers;
+import br.com.ponte.formacao.dto.FormacaoResponse;
+import br.com.ponte.formacao.dto.SalvarFormacaoCommand;
+import br.com.ponte.infraestrutura.jdbc.JdbcMappers;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

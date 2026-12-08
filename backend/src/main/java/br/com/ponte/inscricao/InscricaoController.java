@@ -1,5 +1,8 @@
 package br.com.ponte.inscricao;
 
+import br.com.ponte.inscricao.dto.InscricaoCriadaResponse;
+import br.com.ponte.inscricao.dto.InscritoTurmaResponse;
+import br.com.ponte.inscricao.dto.MinhaInscricaoResponse;
 import br.com.ponte.seguranca.AutenticacaoContexto;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;

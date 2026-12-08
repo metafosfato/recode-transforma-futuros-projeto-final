@@ -1,6 +1,8 @@
 package br.com.ponte.inscricao;
 
-import br.com.ponte.compartilhado.JdbcMappers;
+import br.com.ponte.infraestrutura.jdbc.JdbcMappers;
+import br.com.ponte.inscricao.dto.InscritoTurmaResponse;
+import br.com.ponte.inscricao.dto.MinhaInscricaoResponse;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

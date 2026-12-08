@@ -17,6 +17,19 @@ Projeto final do programa Transforma Futuros da Recode, alinhado ao **ODS 4 — 
 | Frontend | `React 19.3.1`, `TypeScript 5.9.3`, `Vite 8.4.0`, `Vitest 5.1.2` |
 | Runtime Node (tooling/testes) | `Node.js >= 22 (testado em Node 24 LTS)` |
 
+## Estrutura do repositório
+
+| Caminho | Conteúdo |
+| --- | --- |
+| `backend/src/main/java/br/com/ponte/` | Pacotes por domínio, contratos em `dto/` de cada pacote e infraestrutura comum em `infraestrutura/`. |
+| `backend/src/main/resources/db/` | Migrações do Flyway e dados do perfil de demonstração. |
+| `backend/src/test/java/` | Testes Java com a mesma organização de pacotes do código principal. |
+| `frontend/src/app/` | Composição da aplicação, rotas, estilos globais e dados de desenvolvimento. |
+| `frontend/src/features/` | Telas, lógica e testes de cada funcionalidade. |
+| `frontend/src/shared/` | Cliente HTTP, componentes, formatadores e tipos usados por várias funcionalidades. |
+| `testes/` | Testes HTTP do sistema e verificações do frontend e seu build. |
+| `docs/` | Guias, planos, Wiki local e coleção Postman. |
+
 ## Como rodar
 
 Com Docker e Docker Compose instalados, execute na raiz do projeto:

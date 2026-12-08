@@ -1,5 +1,7 @@
 import { hojeSaoPaulo } from '../../shared/formatadores/texto';
-import type { ItemCatalogo, RespostaCriacaoInscricao, UsuarioAutenticado } from '../../shared/types/dominio';
+import type { ItemCatalogo } from './catalogo.types';
+import type { RespostaCriacaoInscricao } from '../../shared/types/inscricoes';
+import type { UsuarioAutenticado } from '../../shared/types/sessao';
 
 export interface AcaoInscricaoProps {
   item: ItemCatalogo;

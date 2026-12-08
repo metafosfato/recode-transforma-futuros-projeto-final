@@ -1,5 +1,6 @@
 package br.com.ponte.catalogo;
 
+import br.com.ponte.catalogo.dto.CatalogoResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
 

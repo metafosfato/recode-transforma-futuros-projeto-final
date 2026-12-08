@@ -1,6 +1,8 @@
 package br.com.ponte.turma;
 
 import br.com.ponte.seguranca.AutenticacaoContexto;
+import br.com.ponte.turma.dto.SalvarTurmaCommand;
+import br.com.ponte.turma.dto.TurmaResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;

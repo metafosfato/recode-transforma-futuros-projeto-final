@@ -5,6 +5,8 @@ import br.com.ponte.formacao.FormacaoService;
 import br.com.ponte.organizacao.OrganizacaoService;
 import br.com.ponte.seguranca.UsuarioAutenticado;
 import br.com.ponte.turma.TurmaRepository.TurmaEdicao;
+import br.com.ponte.turma.dto.SalvarTurmaCommand;
+import br.com.ponte.turma.dto.TurmaResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

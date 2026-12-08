@@ -1,6 +1,9 @@
 package br.com.ponte.catalogo;
 
-import br.com.ponte.compartilhado.JdbcMappers;
+import br.com.ponte.catalogo.dto.CatalogoFiltroQuery;
+import br.com.ponte.catalogo.dto.CatalogoResponse;
+import br.com.ponte.catalogo.dto.ItemCatalogoResponse;
+import br.com.ponte.infraestrutura.jdbc.JdbcMappers;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

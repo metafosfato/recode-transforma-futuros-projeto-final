@@ -2,8 +2,11 @@ package br.com.ponte.auth;
 
 import br.com.ponte.auth.AuthRepository.UsuarioBanco;
 import br.com.ponte.auth.LimitadorTaxaAuth.ResultadoLogin;
+import br.com.ponte.auth.dto.CadastroCommand;
+import br.com.ponte.auth.dto.LoginCommand;
+import br.com.ponte.auth.dto.PerfilUsuarioResponse;
+import br.com.ponte.auth.dto.SessaoResponse;
 import br.com.ponte.compartilhado.ErroCampoException;
-import br.com.ponte.compartilhado.LimiteTaxaException;
 import br.com.ponte.seguranca.UsuarioAutenticado;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

@@ -2,18 +2,10 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, MouseEvent } from 'react';
 import { ErroApi, extrairMensagemErro } from '../../shared/api/httpClient';
 import { numeroCurto, simplificar } from '../../shared/formatadores/texto';
-import type {
-  DadosGestao,
-  InscritoTurma,
-  Organizacao,
-  RecursoGestao,
-  RegistroGestao,
-  ResultadoMutacao,
-  StatusOrganizacao,
-  Turma,
-  UsuarioAutenticado,
-  ValoresPayload,
-} from '../../shared/types/dominio';
+import type { DadosGestao, RecursoGestao, RegistroGestao, ResultadoMutacao, ValoresPayload } from './gestao.types';
+import type { InscritoTurma } from '../../shared/types/inscricoes';
+import type { Organizacao, StatusOrganizacao, Turma } from '../../shared/types/ofertas';
+import type { UsuarioAutenticado } from '../../shared/types/sessao';
 import { DialogoModal } from '../../shared/ui/DialogoModal';
 import {
   ORDEM_RECURSOS,

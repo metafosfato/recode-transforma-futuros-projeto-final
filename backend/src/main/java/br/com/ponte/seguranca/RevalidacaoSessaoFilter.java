@@ -1,6 +1,6 @@
 package br.com.ponte.seguranca;
 
-import br.com.ponte.compartilhado.JdbcMappers;
+import br.com.ponte.infraestrutura.jdbc.JdbcMappers;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

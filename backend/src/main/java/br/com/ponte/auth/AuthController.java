@@ -1,5 +1,8 @@
 package br.com.ponte.auth;
 
+import br.com.ponte.auth.dto.CadastroCommand;
+import br.com.ponte.auth.dto.LoginCommand;
+import br.com.ponte.auth.dto.SessaoResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;

@@ -1,5 +1,8 @@
 package br.com.ponte.catalogo;
 
+import br.com.ponte.catalogo.dto.CatalogoFiltroQuery;
+import br.com.ponte.catalogo.dto.CatalogoResponse;
+import br.com.ponte.catalogo.dto.ItemCatalogoResponse;
 import br.com.ponte.seguranca.AutenticacaoContexto;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;

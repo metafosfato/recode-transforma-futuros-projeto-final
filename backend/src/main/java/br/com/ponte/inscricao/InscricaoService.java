@@ -2,6 +2,9 @@ package br.com.ponte.inscricao;
 
 import br.com.ponte.inscricao.InscricaoRepository.InscricaoExistente;
 import br.com.ponte.inscricao.InscricaoRepository.TurmaBloqueio;
+import br.com.ponte.inscricao.dto.InscricaoCriadaResponse;
+import br.com.ponte.inscricao.dto.InscritoTurmaResponse;
+import br.com.ponte.inscricao.dto.MinhaInscricaoResponse;
 import br.com.ponte.organizacao.OrganizacaoRepository;
 import br.com.ponte.seguranca.RevalidacaoSessaoFilter;
 import br.com.ponte.seguranca.UsuarioAutenticado;

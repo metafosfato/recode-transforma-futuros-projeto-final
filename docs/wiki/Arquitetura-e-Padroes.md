@@ -26,7 +26,8 @@ No `compose.yaml`, o serviço `web` aguarda `api` atingir `service_healthy` (via
 
 O backend em `Java 21` + `Spring Boot 4.1.3` adota organização por fatias verticais de domínio, separando transporte HTTP, regras de negócio, mapeamento relacional e contratos de erro:
 
-- **Fatias de domínio:** `compartilhado`, `seguranca`/`auth`, `organizacao`, `formacao`, `turma`, `inscricao` e `catalogo`.
+- **Pacotes de domínio.** `auth`, `organizacao`, `formacao`, `turma`, `inscricao` e `catalogo` reúnem seus controladores, serviços e repositórios. Os contratos ficam em `dto/` dentro do domínio que os define.
+- **Infraestrutura.** `infraestrutura.jdbc` reúne utilitários de persistência e `infraestrutura.web` concentra a configuração JSON, o tratamento HTTP de erros e a rota de saúde. `seguranca` contém a configuração e a revalidação de sessão.
 - **Persistência explícita:** repositórios com `JdbcClient` e `RowMapper`, sem ORM ocultando SQL, mantendo controle direto sobre `JOIN`, locks pessimistas (`FOR UPDATE`) e paginação.
 - **DTOs e sanitização:** `Command` e `Response` records aplicam `.strip()` em construtores compactos para normalizar entradas textuais antes da validação e persistência.
 - **Saúde da aplicação:** `SaudeController` expõe `GET /api/saude` liberado com `permitAll()` em `SegurancaConfig`, respondendo `200 OK` com `{"status":"UP"}`.
@@ -62,9 +63,9 @@ O backend em `Java 21` + `Spring Boot 4.1.3` adota organização por fatias vert
 
 No frontend (`React 19.3.1`, `TypeScript 5.9.3`, `Vite 8.4.0`), o código foi estruturado em camadas explícitas:
 
-- `shared/`: tipos de domínio (`dominio.ts`), cliente HTTP (`httpClient.ts`), formatadores de texto/números e diálogo modal reutilizável.
-- `features/`: `catalogo/`, `gestao/` (máquina de estados `gestaoReducer.ts` + registro de estratégias de campo com `Map` O(1)), `auth/`, `inscricoes/` e `erros/`.
-- `dev/`: fixtures `?data=worst|empty|one|huge` isoladas atrás de `import.meta.env.DEV`.
+- `app/` reúne o componente raiz, as rotas e os estilos globais. As fixtures `?data=worst|empty|one|huge` ficam em `app/dev/` e carregam apenas com `import.meta.env.DEV`.
+- `shared/` reúne tipos compartilhados de sessão, ofertas e inscrições, o cliente HTTP, formatadores e o diálogo modal.
+- `features/` agrupa código e testes por funcionalidade. Catálogo e gestão mantêm seus tipos locais junto aos respectivos módulos.
 
 ### O que cada camada de teste valida
 

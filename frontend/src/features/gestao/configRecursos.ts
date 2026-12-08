@@ -1,12 +1,6 @@
 import { dataCurta, modalidades, numeroCurto } from '../../shared/formatadores/texto';
-import type {
-  DadosGestao,
-  Formacao,
-  RecursoGestao,
-  RegistroGestao,
-  StatusOrganizacao,
-  StatusTurma,
-} from '../../shared/types/dominio';
+import type { DadosGestao, RecursoGestao, RegistroGestao } from './gestao.types';
+import type { Formacao, StatusOrganizacao, StatusTurma } from '../../shared/types/ofertas';
 
 export const TAMANHO_LOTE_TABELA = 25;
 

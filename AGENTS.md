@@ -18,7 +18,7 @@ Before building or changing UI, read [DESIGN.md](DESIGN.md).
 | UI detector (source / URL) | `impeccable detect --json frontend/index.html frontend/src` |
 
 ## Key Conventions
-- Dev-only worst-case data toggle (`frontend/src/devFixtures.js`) runs strictly behind `import.meta.env.DEV`; production bundles must never include it.
+- Dev-only fixtures in `frontend/src/app/dev/` load behind `import.meta.env.DEV`; production bundles must never include them.
 - Keep the backend API, Flyway schema, and `nginx.conf` contracts intact when iterating on `frontend/`.
 - After UI edits, verify `impeccable detect` (0 warnings), keyboard/screen-reader flow, `320px`/`1280px` layouts, and restore test DB state (`3` orgs, `4` formacoes, `4` turmas).
 

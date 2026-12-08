@@ -1,7 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { DadosGestao, UsuarioAutenticado } from '../../shared/types/dominio';
+import type { DadosGestao } from './gestao.types';
+import type { UsuarioAutenticado } from '../../shared/types/sessao';
 import { Gestao } from './Gestao';
 
 const admin: UsuarioAutenticado = {

@@ -4,10 +4,16 @@ import path from 'node:path';
 import { test } from 'node:test';
 
 const raiz = path.resolve(import.meta.dirname, '..');
-const stylesDir = path.join(raiz, 'frontend/src/styles');
-const cssArquivos = ['tokens.css', 'base.css', 'catalogo.css', 'gestao.css', 'auth.css'];
+const src = path.join(raiz, 'frontend/src');
+const cssArquivos = [
+  'app/styles/tokens.css',
+  'app/styles/base.css',
+  'app/styles/catalogo.css',
+  'app/styles/gestao.css',
+  'features/auth/auth.css',
+];
 const cssPorArquivo = Object.fromEntries(
-  cssArquivos.map(nome => [nome, fs.readFileSync(path.join(stylesDir, nome), 'utf8')]),
+  cssArquivos.map(nome => [nome, fs.readFileSync(path.join(src, nome), 'utf8')]),
 );
 const css = cssArquivos.map(nome => cssPorArquivo[nome]).join('\n');
 
@@ -23,7 +29,8 @@ const authFonte = fs.readFileSync(path.join(raiz, 'frontend/src/features/auth/Au
 const gestaoFonte = fs.readFileSync(path.join(raiz, 'frontend/src/features/gestao/Gestao.tsx'), 'utf8');
 const gestaoReducerFonte = fs.readFileSync(path.join(raiz, 'frontend/src/features/gestao/gestaoReducer.ts'), 'utf8');
 const estrategiasFonte = fs.readFileSync(path.join(raiz, 'frontend/src/features/gestao/estrategiasCampo.tsx'), 'utf8');
-const appFonte = fs.readFileSync(path.join(raiz, 'frontend/src/App.tsx'), 'utf8');
+const appFonte = fs.readFileSync(path.join(src, 'app/App.tsx'), 'utf8');
+const rotasFonte = fs.readFileSync(path.join(src, 'app/rotas.ts'), 'utf8');
 const mainFonte = fs.readFileSync(path.join(raiz, 'frontend/src/main.tsx'), 'utf8');
 const pagina404Fonte = fs.readFileSync(path.join(raiz, 'frontend/src/features/erros/PaginaNaoEncontrada.tsx'), 'utf8');
 
@@ -159,7 +166,7 @@ test('alinhamento do frontend com Retry-After, 401, SUSPENSA somente leitura, WA
 test('página 404 personalizada respeita rota dedicada, reduced-motion e hierarquia sem eyebrow', () => {
   assert.ok(fs.existsSync(path.join(raiz, 'frontend/public/ponte-404.gif')), 'GIF animado 404 deve existir em public/');
   assert.ok(fs.existsSync(path.join(raiz, 'frontend/public/ponte-404.jpg')), 'Quadro estático 404 deve existir em public/');
-  assert.match(appFonte, /pagina:\s*'naoEncontrada'/);
+  assert.match(rotasFonte, /pagina:\s*'naoEncontrada'/);
   assert.match(pagina404Fonte, /prefers-reduced-motion:\s*reduce/);
   assert.match(pagina404Fonte, /src="\/ponte-404\.gif"/);
   assert.match(pagina404Fonte, /Ops! Esta ponte não leva a lugar nenhum\./);

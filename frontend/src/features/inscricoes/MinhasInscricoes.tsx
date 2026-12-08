@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, extrairMensagemErro, isAbortError } from '../../shared/api/httpClient';
 import { dataCurta, modalidades, numeroCurto } from '../../shared/formatadores/texto';
-import type { MinhaInscricaoItem, StatusInscricaoExibicao } from '../../shared/types/dominio';
+import type { MinhaInscricaoItem, StatusInscricaoExibicao } from '../../shared/types/inscricoes';
 import { DialogoModal } from '../../shared/ui/DialogoModal';
 
 const rotulosStatus: Record<StatusInscricaoExibicao, string> = {

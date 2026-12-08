@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api, ErroApi, extrairMensagemErro, isAbortError } from '../../shared/api/httpClient';
 import { dataCurta, evitarViuva, modalidades, numeroCurto } from '../../shared/formatadores/texto';
-import type { ItemCatalogo, RespostaCriacaoInscricao, UsuarioAutenticado } from '../../shared/types/dominio';
+import type { ItemCatalogo } from './catalogo.types';
+import type { RespostaCriacaoInscricao } from '../../shared/types/inscricoes';
+import type { UsuarioAutenticado } from '../../shared/types/sessao';
 import { PaginaNaoEncontrada } from '../erros/PaginaNaoEncontrada';
 import { AcaoInscricao } from './AcaoInscricao';
 

@@ -1,6 +1,6 @@
 package br.com.ponte.auth;
 
-import br.com.ponte.compartilhado.JdbcMappers;
+import br.com.ponte.infraestrutura.jdbc.JdbcMappers;
 import br.com.ponte.seguranca.UsuarioAutenticado;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;

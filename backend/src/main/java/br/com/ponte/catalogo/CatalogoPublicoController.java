@@ -1,5 +1,8 @@
 package br.com.ponte.catalogo;
 
+import br.com.ponte.catalogo.dto.CatalogoFiltroQuery;
+import br.com.ponte.catalogo.dto.CatalogoResponse;
+import br.com.ponte.catalogo.dto.ItemCatalogoResponse;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

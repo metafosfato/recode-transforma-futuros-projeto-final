@@ -4,14 +4,14 @@ import '@fontsource/bricolage-grotesque/700.css';
 import '@fontsource/dm-sans/400.css';
 import '@fontsource/dm-sans/500.css';
 import '@fontsource/dm-sans/700.css';
-import './styles/tokens.css';
-import './styles/base.css';
-import './styles/catalogo.css';
-import './styles/gestao.css';
-import './styles/auth.css';
+import './app/styles/tokens.css';
+import './app/styles/base.css';
+import './app/styles/catalogo.css';
+import './app/styles/gestao.css';
+import './features/auth/auth.css';
 
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
+import { App } from './app/App';
 
 const raiz = document.getElementById('root');
 if (raiz) {
