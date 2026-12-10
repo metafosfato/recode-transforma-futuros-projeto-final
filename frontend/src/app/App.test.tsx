@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -38,14 +38,166 @@ function criarItemCatalogo(id: number, overrides: Partial<ItemCatalogo> = {}): I
   };
 }
 
+function simularApiInscricao(criarInscricao: () => Response | Promise<Response>) {
+  const turma = criarItemCatalogo(1, { vagas: 1, vagasDisponiveis: 1 });
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url === '/api/auth/me') {
+      return jsonResponse({
+        autenticado: true,
+        usuario: { id: 2, nome: 'Ana', papel: 'ALUNO', organizacaoId: null },
+      });
+    }
+    if (url === '/api/auth/login') {
+      return jsonResponse({ usuario: { id: 3, nome: 'Bia', papel: 'ALUNO', organizacaoId: null } });
+    }
+    if (url === '/api/auth/logout') return new Response(null, { status: 204 });
+    if (url === '/api/auth/csrf') {
+      return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'csrf-ok' });
+    }
+    if (url === '/api/turmas/1/inscricoes') return criarInscricao();
+    if (url === '/api/catalogo/1') return jsonResponse(turma);
+    if (url === '/api/minhas-inscricoes') {
+      return jsonResponse([{ ...turma, id: 9, turmaId: 1, turmaStatus: 'LOTADA', status: 'CONFIRMADA' }]);
+    }
+    if (url.startsWith('/api/catalogo?')) {
+      return jsonResponse({ itens: [turma], areas: ['Tecnologia'], total: 1, page: 0, size: 24 });
+    }
+    return jsonResponse({}, 404);
+  }));
+}
+
 describe('App integração (mutações, paginação determinística e popstate)', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/');
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it.each(['/', '/turmas/1'])('confirma a última vaga e abre Minhas inscrições a partir de %s', async (rota) => {
+    window.history.replaceState(null, '', rota);
+    simularApiInscricao(() => jsonResponse({ id: 9, vagasDisponiveis: 0 }, 201));
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Inscrever-se' }));
+
+    const link = await screen.findByRole('link', { name: 'Ver minhas inscrições' });
+    expect(screen.getByText('Inscrição confirmada!').closest('[role="status"]')).toBeInTheDocument();
+    expect(screen.getByText('Inscrito')).toBeInTheDocument();
+    expect(link).toHaveAttribute('href', '/minhas-inscricoes');
+    expect(link).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('heading', { name: 'Minhas inscrições' })).toBeInTheDocument();
+    expect(await screen.findByText('Confirmada')).toBeInTheDocument();
+    expect(screen.queryByText('Inscrição confirmada!')).not.toBeInTheDocument();
+  });
+
+  it.each(['link', 'histórico'])('suprime o aviso tardio ao voltar do detalhe pelo %s', async (navegacao) => {
+    window.history.replaceState(null, '', '/turmas/1');
+    let responder!: (resposta: Response) => void;
+    const pendente = new Promise<Response>(resolve => { responder = resolve; });
+    const criarInscricao = vi.fn(() => pendente);
+    simularApiInscricao(criarInscricao);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Inscrever-se' }));
+    await waitFor(() => expect(criarInscricao).toHaveBeenCalledOnce());
+    if (navegacao === 'link') {
+      const menu = screen.getByRole('navigation', { name: 'Navegação principal' });
+      await user.click(within(menu).getByRole('link', { name: 'Catálogo' }));
+    } else {
+      await act(async () => {
+        window.history.replaceState(null, '', '/');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+    }
+    await screen.findByText('Formação 1');
+    await act(async () => responder(jsonResponse({ id: 9, vagasDisponiveis: 0 }, 201)));
+
+    expect(await screen.findByText('Inscrito')).toBeInTheDocument();
+    expect(screen.queryByText(/Inscrição confirmada!/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ver minhas inscrições' })).not.toBeInTheDocument();
+  });
+
+  it('ignora a resposta de sessão expirada de uma inscrição após entrar com outra conta', async () => {
+    let responder!: (resposta: Response) => void;
+    const pendente = new Promise<Response>(resolve => { responder = resolve; });
+    const criarInscricao = vi.fn(() => pendente);
+    simularApiInscricao(criarInscricao);
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Inscrever-se' }));
+    await waitFor(() => expect(criarInscricao).toHaveBeenCalledOnce());
+    const menu = screen.getByRole('navigation', { name: 'Navegação principal' });
+    await user.click(within(menu).getByRole('button', { name: 'Sair da conta de Ana' }));
+    await user.click(await within(menu).findByRole('link', { name: 'Entrar' }));
+    await user.type(screen.getByLabelText('E-mail'), 'bia@example.org');
+    await user.type(screen.getByLabelText('Senha'), 'senha123');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await within(menu).findByRole('button', { name: 'Sair da conta de Bia' })).toBeInTheDocument();
+    await act(async () => responder(jsonResponse({ mensagem: 'Sessão expirada' }, 401)));
+    expect(within(menu).getByRole('button', { name: 'Sair da conta de Bia' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('mostra a falha na própria turma e permite tentar novamente', async () => {
+    window.history.replaceState(null, '', '/turmas/1');
+    simularApiInscricao(() => jsonResponse({ mensagem: 'A última vaga acabou de ser preenchida.' }, 409));
+    const user = userEvent.setup();
+    render(<App />);
+
+    await user.click(await screen.findByRole('button', { name: 'Inscrever-se' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('A última vaga acabou de ser preenchida.');
+    expect(screen.getByRole('button', { name: 'Inscrever-se' })).toBeEnabled();
+    expect(screen.queryByRole('link', { name: 'Ver minhas inscrições' })).not.toBeInTheDocument();
+  });
+
+  it('distingue catálogo vazio de busca sem resultados e devolve o foco ao limpar', async () => {
+    window.history.replaceState(null, '', '/?data=empty&q=%20%20');
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByText('Nenhuma turma disponível no momento.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument();
+
+    const busca = screen.getByLabelText('Buscar formação');
+    await user.type(busca, 'impossível');
+    expect(await screen.findByText('Nenhuma turma corresponde aos filtros selecionados.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }));
+
+    expect(busca).toHaveValue('');
+    expect(busca).toHaveFocus();
+    expect(screen.getByText('Nenhuma turma disponível no momento.')).toBeInTheDocument();
+  });
+
+  it('não anuncia zero turmas enquanto carrega ou se a consulta falhar', async () => {
+    let responder!: (resposta: Response) => void;
+    const catalogoPendente = new Promise<Response>(resolve => { responder = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => (
+      String(input) === '/api/auth/me'
+        ? jsonResponse({ autenticado: false, usuario: null })
+        : catalogoPendente
+    )));
+    render(<App />);
+
+    expect(await screen.findByText('Carregando turmas…')).toBeInTheDocument();
+    expect(screen.queryByText('0 turmas encontradas')).not.toBeInTheDocument();
+    await act(async () => responder(jsonResponse({ mensagem: 'Catálogo indisponível' }, 500)));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Catálogo indisponível');
+    expect(screen.queryByText('0 turmas encontradas')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nenhuma turma/)).not.toBeInTheDocument();
   });
 
   it('mantém modal fechado e estado atualizado sem duplicar POST/PUT/DELETE quando GET pós-mutação falha', async () => {

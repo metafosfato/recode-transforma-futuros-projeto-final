@@ -1,3 +1,4 @@
+import type { RespostaCriacaoInscricao } from '../../shared/types/inscricoes';
 import type { Modalidade, StatusTurma } from '../../shared/types/ofertas';
 
 export interface ItemCatalogo {
@@ -36,3 +37,11 @@ export interface FiltrosCatalogo {
   area: string;
   modalidade: Modalidade | '';
 }
+export type ResultadoInscricao =
+  | { tipo: 'confirmada'; moverFoco: boolean }
+  | { tipo: 'erro'; mensagem: string };
+
+export type SolicitarInscricao = (
+  turmaId: number,
+  botao: HTMLButtonElement,
+) => Promise<RespostaCriacaoInscricao | null>;

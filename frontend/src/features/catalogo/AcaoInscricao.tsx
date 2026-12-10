@@ -1,17 +1,16 @@
 import { hojeSaoPaulo } from '../../shared/formatadores/texto';
-import type { ItemCatalogo } from './catalogo.types';
-import type { RespostaCriacaoInscricao } from '../../shared/types/inscricoes';
+import type { ItemCatalogo, SolicitarInscricao } from './catalogo.types';
 import type { UsuarioAutenticado } from '../../shared/types/sessao';
 
 export interface AcaoInscricaoProps {
   item: ItemCatalogo;
   usuario: UsuarioAutenticado | null;
-  ocupadoId: number | null;
-  aoInscrever: (turmaId: number) => Promise<RespostaCriacaoInscricao | null>;
+  ocupado: boolean;
+  aoInscrever: SolicitarInscricao;
   aoNavegar: (destino: string) => void;
 }
 
-export function AcaoInscricao({ item, usuario, ocupadoId, aoInscrever, aoNavegar }: AcaoInscricaoProps) {
+export function AcaoInscricao({ item, usuario, ocupado, aoInscrever, aoNavegar }: AcaoInscricaoProps) {
   const lotada = item.vagasDisponiveis <= 0 || item.status === 'LOTADA';
   const hoje = hojeSaoPaulo();
   const encerrada = item.inicio < hoje || item.status === 'CANCELADA';
@@ -31,10 +30,10 @@ export function AcaoInscricao({ item, usuario, ocupadoId, aoInscrever, aoNavegar
       <button
         type="button"
         className="primario"
-        disabled={ocupadoId === item.id}
-        onClick={() => void aoInscrever(item.id)}
+        disabled={ocupado}
+        onClick={e => void aoInscrever(item.id, e.currentTarget)}
       >
-        {ocupadoId === item.id ? 'Inscrevendo…' : 'Inscrever-se'}
+        {ocupado ? 'Inscrevendo…' : 'Inscrever-se'}
       </button>
     );
   }

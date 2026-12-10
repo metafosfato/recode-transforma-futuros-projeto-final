@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react';
 import { api, ErroApi, extrairMensagemErro, isAbortError } from '../../shared/api/httpClient';
 import { dataCurta, evitarViuva, modalidades, numeroCurto } from '../../shared/formatadores/texto';
-import type { ItemCatalogo } from './catalogo.types';
-import type { RespostaCriacaoInscricao } from '../../shared/types/inscricoes';
+import type { ItemCatalogo, ResultadoInscricao, SolicitarInscricao } from './catalogo.types';
 import type { UsuarioAutenticado } from '../../shared/types/sessao';
 import { PaginaNaoEncontrada } from '../erros/PaginaNaoEncontrada';
 import { AcaoInscricao } from './AcaoInscricao';
+import { AvisoInscricao } from './AvisoInscricao';
 
 export interface DetalheTurmaProps {
   turmaId: number;
   itemFixture: ItemCatalogo | null;
   usuario: UsuarioAutenticado | null;
-  ocupadoId: number | null;
+  ocupado: boolean;
+  resultadoInscricao: ResultadoInscricao | null;
   podeVoltar: boolean;
-  aoInscrever: (turmaId: number) => Promise<RespostaCriacaoInscricao | null>;
+  aoInscrever: SolicitarInscricao;
   aoNavegar: (destino: string) => void;
   aoVoltar: () => void;
 }
@@ -22,7 +23,8 @@ export function DetalheTurma({
   turmaId,
   itemFixture,
   usuario,
-  ocupadoId,
+  ocupado,
+  resultadoInscricao,
   podeVoltar,
   aoInscrever,
   aoNavegar,
@@ -66,8 +68,8 @@ export function DetalheTurma({
     };
   }, [turmaId, itemFixture]);
 
-  async function inscreverNoDetalhe(id: number): Promise<RespostaCriacaoInscricao | null> {
-    const resultado = await aoInscrever(id);
+  const inscreverNoDetalhe: SolicitarInscricao = async (id, botao) => {
+    const resultado = await aoInscrever(id, botao);
     if (resultado) {
       setItem(atual => atual && ({
         ...atual,
@@ -78,7 +80,7 @@ export function DetalheTurma({
       }));
     }
     return resultado;
-  }
+  };
 
   async function copiarLink(): Promise<void> {
     try {
@@ -170,11 +172,11 @@ export function DetalheTurma({
             <AcaoInscricao
               item={item}
               usuario={usuario}
-              ocupadoId={ocupadoId}
+              ocupado={ocupado}
               aoInscrever={inscreverNoDetalhe}
               aoNavegar={aoNavegar}
             />
-            {item.inscrito && (
+            {item.inscrito && resultadoInscricao?.tipo !== 'confirmada' && (
               <a
                 className="botao"
                 href="/minhas-inscricoes"
@@ -191,6 +193,7 @@ export function DetalheTurma({
             </a>
           </div>
         </div>
+        <AvisoInscricao resultado={resultadoInscricao} aoNavegar={aoNavegar} />
       </article>
     </section>
   );

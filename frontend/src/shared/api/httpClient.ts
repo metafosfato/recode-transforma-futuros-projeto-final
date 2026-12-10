@@ -118,6 +118,7 @@ export async function api<T = unknown>(recurso: string, opcoes: OpcoesApi = {}):
 
       if (
         resposta.status === 401
+        && !controlador.signal.aborted
         && recurso !== 'auth/login'
         && recurso !== 'auth/cadastro'
         && recurso !== 'auth/me'

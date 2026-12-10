@@ -3,20 +3,19 @@ import { Cadastro, Entrar } from '../features/auth/Auth';
 import { Catalogo } from '../features/catalogo/Catalogo';
 import { DetalheTurma } from '../features/catalogo/DetalheTurma';
 import { TAMANHO_PAGINA_CATALOGO, useCatalogo } from '../features/catalogo/useCatalogo';
+import { useInscricao } from '../features/catalogo/useInscricao';
 import { PaginaNaoEncontrada } from '../features/erros/PaginaNaoEncontrada';
 import { Gestao } from '../features/gestao/Gestao';
 import { DADOS_GESTAO_VAZIOS, useGestao } from '../features/gestao/useGestao';
 import { MinhasInscricoes } from '../features/inscricoes/MinhasInscricoes';
 import {
   api,
-  extrairMensagemErro,
   registrarTratadorSessaoExpirada,
 } from '../shared/api/httpClient';
 import { hojeSaoPaulo, simplificar } from '../shared/formatadores/texto';
 import type { DadosGestao } from '../features/gestao/gestao.types';
 import type { FiltrosCatalogo, ItemCatalogo } from '../features/catalogo/catalogo.types';
 import type { Formacao, Organizacao } from '../shared/types/ofertas';
-import type { RespostaCriacaoInscricao } from '../shared/types/inscricoes';
 import type { ModoDevFixture } from './dev/devFixtures';
 import type { RespostaAuthMe, UsuarioAutenticado } from '../shared/types/sessao';
 import { construirUrlCatalogo, filtrosIguais, lerFiltrosDaUrl } from './filtrosUrl';
@@ -87,10 +86,9 @@ export function App() {
   const [filtrosPendentes, setFiltrosPendentes] = useState<FiltrosCatalogo>(() => lerFiltrosDaUrl(location.search));
   const [filtrosAplicados, setFiltrosAplicados] = useState<FiltrosCatalogo>(() => lerFiltrosDaUrl(location.search));
   const [erroCatalogo, setErroCatalogo] = useState('');
-  const [avisoCatalogo, setAvisoCatalogo] = useState('');
-  const [ocupadoInscricaoId, setOcupadoInscricaoId] = useState<number | null>(null);
 
   const [dadosSimulados, setDadosSimulados] = useState(DADOS_GESTAO_VAZIOS);
+  const [modoFixtureCarregado, setModoFixtureCarregado] = useState<ModoDevFixture | null>(null);
   const [limiteFixture, setLimiteFixture] = useState(TAMANHO_PAGINA_CATALOGO);
 
   const conteudoRef = useRef<HTMLElement | null>(null);
@@ -105,13 +103,19 @@ export function App() {
   const emFixture = import.meta.env.DEV && modoDev !== 'demo';
   const rota = useMemo(() => interpretarRota(rotaTexto), [rotaTexto]);
   const filtroPendenteDiferente = !filtrosIguais(filtrosPendentes, filtrosAplicados);
-  const { catalogoEstado, totalGeral, carregamento, carregarCatalogo, carregarMais, registrarInscricao } =
+  const { catalogoEstado, totalGeral, carregamento, filtrosConcluidos, carregarCatalogo, carregarMais, registrarInscricao } =
     useCatalogo(filtrosAplicados, emFixture, setErroCatalogo);
+  const { resultadoInscricao, turmasOcupadas, inscreverNaTurma, limparAvisoInscricao, limparSessaoInscricoes } =
+    useInscricao(registrarInscricao);
+  const atualizarUsuario = useCallback((novo: UsuarioAutenticado | null) => {
+    limparSessaoInscricoes();
+    setUsuario(novo);
+  }, [limparSessaoInscricoes]);
   const gestao = useGestao({
     usuario,
     deveCarregar: rota.pagina === 'gestao' && sessaoPronta,
     emFixture,
-    aoRevalidarUsuario: setUsuario,
+    aoRevalidarUsuario: atualizarUsuario,
     atualizarDadosSimulados: setDadosSimulados,
   });
   const limparGestao = gestao.limpar;
@@ -122,6 +126,7 @@ export function App() {
     void import('./dev/devFixtures').then(({ FIXTURES_DEV }) => {
       if (!ativo) return;
       setDadosSimulados(structuredClone(FIXTURES_DEV[modoDev]));
+      setModoFixtureCarregado(modoDev);
     });
     return () => {
       ativo = false;
@@ -138,12 +143,13 @@ export function App() {
     }
     const proximo = `${url.pathname}${url.search}`;
     if (proximo !== rotaTextoRef.current) {
+      limparAvisoInscricao();
       trocouRotaRef.current = true;
       setHistoricoInterno(true);
       history.pushState(null, '', proximo);
       setRotaTexto(proximo);
     }
-  }, [emFixture, modoDev]);
+  }, [emFixture, limparAvisoInscricao, modoDev]);
 
   const voltarPagina = useCallback(() => {
     if (historicoInterno && window.history.length > 1) {
@@ -156,9 +162,8 @@ export function App() {
   useEffect(() => {
     registrarTratadorSessaoExpirada(() => {
       if (emFixture || !usuarioRef.current) return;
-      setUsuario(null);
+      atualizarUsuario(null);
       limparGestao();
-      setAvisoCatalogo('');
       setAvisoAuth('Sua sessão expirou. Entre novamente para continuar.');
       const atual = rotaTextoRef.current;
       const { pagina } = interpretarRota(atual);
@@ -167,10 +172,11 @@ export function App() {
       }
     });
     return () => registrarTratadorSessaoExpirada(null);
-  }, [emFixture, limparGestao, navegar]);
+  }, [atualizarUsuario, emFixture, limparGestao, navegar]);
 
   useEffect(() => {
     const aoPop = () => {
+      limparAvisoInscricao();
       trocouRotaRef.current = true;
       const proximoTexto = `${location.pathname}${location.search}`;
       setRotaTexto(proximoTexto);
@@ -188,7 +194,7 @@ export function App() {
     };
     window.addEventListener('popstate', aoPop);
     return () => window.removeEventListener('popstate', aoPop);
-  }, []);
+  }, [limparAvisoInscricao]);
 
   useEffect(() => () => {
     if (debounceTimerRef.current !== null) {
@@ -205,11 +211,11 @@ export function App() {
     api<RespostaAuthMe>('auth/me', { signal: controlador.signal })
       .then(res => {
         if (!controlador.signal.aborted) {
-          setUsuario(res.autenticado ? res.usuario : null);
+          atualizarUsuario(res.autenticado ? res.usuario : null);
         }
       })
       .catch(() => {
-        if (!controlador.signal.aborted) setUsuario(null);
+        if (!controlador.signal.aborted) atualizarUsuario(null);
       })
       .finally(() => {
         if (!controlador.signal.aborted) setSessaoPronta(true);
@@ -217,7 +223,7 @@ export function App() {
     return () => {
       controlador.abort();
     };
-  }, [emFixture]);
+  }, [atualizarUsuario, emFixture]);
 
   useEffect(() => {
     if (!emFixture && sessaoPronta && rota.pagina === 'catalogo') {
@@ -247,6 +253,9 @@ export function App() {
   }, [rota.pagina, usuario]);
 
   function trocarModoDev(proximo: ModoDevFixture): void {
+    if (proximo === modoDev) return;
+    limparAvisoInscricao();
+    setModoFixtureCarregado(null);
     setModoDev(proximo);
     setLimiteFixture(TAMANHO_PAGINA_CATALOGO);
     const url = new URL(location.href);
@@ -262,8 +271,7 @@ export function App() {
 
   function aoAutenticar(novoUsuario: UsuarioAutenticado, voltarPara: string | null): void {
     setAvisoAuth('');
-    setUsuario(novoUsuario);
-    setAvisoCatalogo('');
+    atualizarUsuario(novoUsuario);
     if (voltarPara && voltarPara.startsWith('/')) {
       navegar(voltarPara);
       return;
@@ -276,29 +284,12 @@ export function App() {
   }
 
   async function sair(): Promise<void> {
+    limparSessaoInscricoes();
     await api<void>('auth/logout', { metodo: 'POST' }).catch(() => null);
-    setUsuario(null);
+    atualizarUsuario(null);
     limparGestao();
-    setAvisoCatalogo('');
     if (rota.pagina === 'gestao' || rota.pagina === 'inscricoes') {
       navegar('/');
-    }
-  }
-
-  async function inscreverNaTurma(turmaId: number): Promise<RespostaCriacaoInscricao | null> {
-    setErroCatalogo('');
-    setAvisoCatalogo('');
-    setOcupadoInscricaoId(turmaId);
-    try {
-      const criada = await api<RespostaCriacaoInscricao>(`turmas/${turmaId}/inscricoes`, { metodo: 'POST' });
-      registrarInscricao(turmaId, criada);
-      setAvisoCatalogo('Inscrição confirmada! Veja os detalhes em "Minhas inscrições".');
-      return criada;
-    } catch (erro) {
-      setErroCatalogo(extrairMensagemErro(erro));
-      return null;
-    } finally {
-      setOcupadoInscricaoId(null);
     }
   }
 
@@ -407,10 +398,12 @@ export function App() {
       }
       return (
         <DetalheTurma
+          key={rota.turmaId}
           turmaId={rota.turmaId}
           itemFixture={fixtureItem}
           usuario={usuario}
-          ocupadoId={ocupadoInscricaoId}
+          ocupado={turmasOcupadas.has(rota.turmaId)}
+          resultadoInscricao={resultadoInscricao}
           podeVoltar={podeVoltar}
           aoInscrever={inscreverNaTurma}
           aoNavegar={navegar}
@@ -506,6 +499,9 @@ export function App() {
     const areasVisiveis = emFixture ? (dadosFixtureCatalogo?.areas ?? []) : catalogoEstado.areas;
     const totalVisivel = emFixture ? (dadosFixtureCatalogo?.total ?? 0) : catalogoEstado.total;
     const totalAbertas = emFixture ? (dadosFixtureCatalogo?.todos.length ?? 0) : totalGeral;
+    const carregandoCatalogo = emFixture
+      ? modoFixtureCarregado !== modoDev
+      : carregamento === 'inicial' || !filtrosConcluidos || !filtrosIguais(filtrosAplicados, filtrosConcluidos);
 
     return (
       <Catalogo
@@ -513,14 +509,14 @@ export function App() {
         areas={areasVisiveis}
         total={totalVisivel}
         totalGeral={totalAbertas}
-        carregando={!emFixture && carregamento === 'inicial'}
+        carregando={carregandoCatalogo}
         carregandoMais={!emFixture && carregamento === 'mais'}
-        filtroPendenteDiferente={!emFixture && filtroPendenteDiferente}
+        filtroPendenteDiferente={filtroPendenteDiferente}
         usuario={usuario}
         filtros={filtrosPendentes}
-        ocupadoId={ocupadoInscricaoId}
-        avisoCatalogo={avisoCatalogo}
-        erroCatalogo={erroCatalogo}
+        turmasOcupadas={turmasOcupadas}
+        resultadoInscricao={resultadoInscricao}
+        erroCatalogo={emFixture ? '' : erroCatalogo}
         aoAlterarFiltros={alterarFiltros}
         aoCarregarMais={carregarMaisCatalogo}
         aoInscrever={inscreverNaTurma}

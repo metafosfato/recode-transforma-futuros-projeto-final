@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   dataCurta,
   evitarViuva,
@@ -7,21 +7,21 @@ import {
   numeroCurto,
   resumirTexto,
 } from '../../shared/formatadores/texto';
-import type { FiltrosCatalogo, ItemCatalogo } from './catalogo.types';
+import type { FiltrosCatalogo, ItemCatalogo, ResultadoInscricao, SolicitarInscricao } from './catalogo.types';
 import type { Modalidade } from '../../shared/types/ofertas';
-import type { RespostaCriacaoInscricao } from '../../shared/types/inscricoes';
 import type { UsuarioAutenticado } from '../../shared/types/sessao';
 import { AcaoInscricao } from './AcaoInscricao';
+import { AvisoInscricao } from './AvisoInscricao';
 
 interface CartaoTurmaProps {
   item: ItemCatalogo;
   usuario: UsuarioAutenticado | null;
-  ocupadoId: number | null;
-  aoInscrever: (turmaId: number) => Promise<RespostaCriacaoInscricao | null>;
+  ocupado: boolean;
+  aoInscrever: SolicitarInscricao;
   aoNavegar: (destino: string) => void;
 }
 
-function CartaoTurma({ item, usuario, ocupadoId, aoInscrever, aoNavegar }: CartaoTurmaProps) {
+function CartaoTurma({ item, usuario, ocupado, aoInscrever, aoNavegar }: CartaoTurmaProps) {
   const [expandida, setExpandida] = useState(false);
   const longa = grafemas(item.descricao).length > 160;
   const textoVisivel = evitarViuva(
@@ -83,7 +83,7 @@ function CartaoTurma({ item, usuario, ocupadoId, aoInscrever, aoNavegar }: Carta
           <AcaoInscricao
             item={item}
             usuario={usuario}
-            ocupadoId={ocupadoId}
+            ocupado={ocupado}
             aoInscrever={aoInscrever}
             aoNavegar={aoNavegar}
           />
@@ -113,12 +113,12 @@ export interface CatalogoProps {
   filtroPendenteDiferente?: boolean;
   usuario: UsuarioAutenticado | null;
   filtros: FiltrosCatalogo;
-  ocupadoId: number | null;
-  avisoCatalogo: string;
+  turmasOcupadas: ReadonlySet<number>;
+  resultadoInscricao: ResultadoInscricao | null;
   erroCatalogo: string;
   aoAlterarFiltros: (proximos: FiltrosCatalogo, imediato?: boolean) => void;
   aoCarregarMais: () => void;
-  aoInscrever: (turmaId: number) => Promise<RespostaCriacaoInscricao | null>;
+  aoInscrever: SolicitarInscricao;
   aoNavegar: (destino: string) => void;
 }
 
@@ -132,16 +132,19 @@ export function Catalogo({
   filtroPendenteDiferente = false,
   usuario,
   filtros,
-  ocupadoId,
-  avisoCatalogo,
+  turmasOcupadas,
+  resultadoInscricao,
   erroCatalogo,
   aoAlterarFiltros,
   aoCarregarMais,
   aoInscrever,
   aoNavegar,
 }: CatalogoProps) {
-  const temFiltros = Boolean(filtros.q || filtros.area || filtros.modalidade);
-  const paginacaoBloqueada = carregando || carregandoMais || filtroPendenteDiferente;
+  const buscaRef = useRef<HTMLInputElement>(null);
+  const temFiltros = Boolean(filtros.q.trim() || filtros.area || filtros.modalidade);
+  const consultando = carregando || filtroPendenteDiferente;
+  const semResultados = !consultando && !erroCatalogo && itens.length === 0;
+  const paginacaoBloqueada = consultando || carregandoMais;
 
   const acaoSecundariaHero = usuario?.papel === 'ADMIN'
     ? { rotulo: 'Gerenciar ofertas', destino: '/gestao' }
@@ -161,6 +164,7 @@ export function Catalogo({
 
   function limparFiltros(): void {
     aoAlterarFiltros({ q: '', area: '', modalidade: '' }, true);
+    buscaRef.current?.focus();
   }
 
   return (
@@ -292,7 +296,7 @@ export function Catalogo({
         <div className="secao-cabecalho">
           <h2 id="titulo-ofertas">Próximas turmas</h2>
           <p aria-live="polite">
-            {numeroCurto(total)} {total === 1 ? 'turma encontrada' : 'turmas encontradas'}
+            {!consultando && !erroCatalogo && `${numeroCurto(total)} ${total === 1 ? 'turma encontrada' : 'turmas encontradas'}`}
           </p>
         </div>
 
@@ -300,6 +304,7 @@ export function Catalogo({
           <div className="campo-filtro">
             <label htmlFor="filtro-busca">Buscar formação</label>
             <input
+              ref={buscaRef}
               id="filtro-busca"
               type="search"
               enterKeyHint="search"
@@ -332,17 +337,17 @@ export function Catalogo({
               ))}
             </select>
           </div>
-          {temFiltros && (
+          {temFiltros && !semResultados && (
             <button type="button" className="botao-limpar" onClick={limparFiltros}>
               Limpar filtros
             </button>
           )}
         </div>
 
-        {avisoCatalogo && <p className="aviso" role="status">{avisoCatalogo}</p>}
+        <AvisoInscricao resultado={resultadoInscricao} aoNavegar={aoNavegar} />
         {erroCatalogo && <p className="aviso erro" role="alert">{erroCatalogo}</p>}
 
-        {carregando && itens.length === 0 ? (
+        {consultando && itens.length === 0 ? (
           <p className="aviso" role="status">Carregando turmas…</p>
         ) : itens.length > 0 ? (
           <>
@@ -352,7 +357,7 @@ export function Catalogo({
                   key={item.id}
                   item={item}
                   usuario={usuario}
-                  ocupadoId={ocupadoId}
+                  ocupado={turmasOcupadas.has(item.id)}
                   aoInscrever={aoInscrever}
                   aoNavegar={aoNavegar}
                 />
@@ -369,9 +374,13 @@ export function Catalogo({
               </div>
             )}
           </>
-        ) : (
+        ) : semResultados && (
           <div className="estado-vazio">
-            <p>Nenhuma turma corresponde aos filtros selecionados.</p>
+            <p>
+              {temFiltros
+                ? 'Nenhuma turma corresponde aos filtros selecionados.'
+                : 'Nenhuma turma disponível no momento.'}
+            </p>
             {temFiltros && (
               <button type="button" className="botao-limpar" onClick={limparFiltros}>
                 Limpar filtros

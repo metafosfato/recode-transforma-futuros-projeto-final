@@ -21,6 +21,7 @@ export function useCatalogo(
   const [catalogoEstado, setCatalogoEstado] = useState(catalogoVazio);
   const [totalGeral, setTotalGeral] = useState(0);
   const [carregamento, setCarregamento] = useState<'inicial' | 'mais' | null>('inicial');
+  const [filtrosConcluidos, setFiltrosConcluidos] = useState<FiltrosCatalogo | null>(null);
   const requisicaoAtual = useRef<AbortController | null>(null);
 
   useEffect(() => () => {
@@ -64,6 +65,7 @@ export function useCatalogo(
     } finally {
       if (requisicaoAtual.current === controlador) {
         requisicaoAtual.current = null;
+        setFiltrosConcluidos(filtros);
         setCarregamento(null);
       }
     }
@@ -88,5 +90,5 @@ export function useCatalogo(
     }));
   }
 
-  return { catalogoEstado, totalGeral, carregamento, carregarCatalogo, carregarMais, registrarInscricao };
+  return { catalogoEstado, totalGeral, carregamento, filtrosConcluidos, carregarCatalogo, carregarMais, registrarInscricao };
 }
