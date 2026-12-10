@@ -5,40 +5,28 @@ import { DetalheTurma } from '../features/catalogo/DetalheTurma';
 import { TAMANHO_PAGINA_CATALOGO, useCatalogo } from '../features/catalogo/useCatalogo';
 import { PaginaNaoEncontrada } from '../features/erros/PaginaNaoEncontrada';
 import { Gestao } from '../features/gestao/Gestao';
+import { DADOS_GESTAO_VAZIOS, useGestao } from '../features/gestao/useGestao';
 import { MinhasInscricoes } from '../features/inscricoes/MinhasInscricoes';
 import {
   api,
-  ErroApi,
   extrairMensagemErro,
   registrarTratadorSessaoExpirada,
 } from '../shared/api/httpClient';
 import { hojeSaoPaulo, simplificar } from '../shared/formatadores/texto';
-import type {
-  DadosGestao,
-  RecursoGestao,
-  RegistroGestao,
-  ResultadoMutacao,
-  ValoresPayload,
-} from '../features/gestao/gestao.types';
+import type { DadosGestao } from '../features/gestao/gestao.types';
 import type { FiltrosCatalogo, ItemCatalogo } from '../features/catalogo/catalogo.types';
-import type { Formacao, Organizacao, StatusOrganizacao, Turma } from '../shared/types/ofertas';
-import type { InscritoTurma, RespostaCriacaoInscricao } from '../shared/types/inscricoes';
+import type { Formacao, Organizacao } from '../shared/types/ofertas';
+import type { RespostaCriacaoInscricao } from '../shared/types/inscricoes';
 import type { ModoDevFixture } from './dev/devFixtures';
 import type { RespostaAuthMe, UsuarioAutenticado } from '../shared/types/sessao';
 import { construirUrlCatalogo, filtrosIguais, lerFiltrosDaUrl } from './filtrosUrl';
 import { interpretarRota, lerRotaAtual, type PaginaRota } from './rotas';
 
-const vazio: DadosGestao = { organizacoes: [], formacoes: [], turmas: [] };
 const DEBOUNCE_BUSCA_MS = 200;
 
 const SeletorFixtureDevLazy = import.meta.env.DEV
   ? lazy(() => import('./dev/SeletorFixtureDev').then(m => ({ default: m.SeletorFixtureDev })))
   : null;
-
-function chaveAcessoGestao(usuario: UsuarioAutenticado | null): string | null {
-  if (usuario?.papel !== 'ADMIN' && usuario?.papel !== 'ORGANIZACAO') return null;
-  return [usuario.id, usuario.papel, usuario.organizacaoId].join(':');
-}
 
 function lerModoDev(): ModoDevFixture {
   if (!import.meta.env.DEV) return 'demo';
@@ -102,12 +90,7 @@ export function App() {
   const [avisoCatalogo, setAvisoCatalogo] = useState('');
   const [ocupadoInscricaoId, setOcupadoInscricaoId] = useState<number | null>(null);
 
-  const [dadosGestao, setDadosGestao] = useState<DadosGestao>(vazio);
-  const [gestaoCarregada, setGestaoCarregada] = useState(false);
-  const [carregandoGestao, setCarregandoGestao] = useState(false);
-  const [erroGestao, setErroGestao] = useState('');
-
-  const [dadosSimulados, setDadosSimulados] = useState<DadosGestao>(vazio);
+  const [dadosSimulados, setDadosSimulados] = useState(DADOS_GESTAO_VAZIOS);
   const [limiteFixture, setLimiteFixture] = useState(TAMANHO_PAGINA_CATALOGO);
 
   const conteudoRef = useRef<HTMLElement | null>(null);
@@ -121,10 +104,17 @@ export function App() {
 
   const emFixture = import.meta.env.DEV && modoDev !== 'demo';
   const rota = useMemo(() => interpretarRota(rotaTexto), [rotaTexto]);
-  const chaveGestao = chaveAcessoGestao(usuario);
   const filtroPendenteDiferente = !filtrosIguais(filtrosPendentes, filtrosAplicados);
   const { catalogoEstado, totalGeral, carregamento, carregarCatalogo, carregarMais, registrarInscricao } =
     useCatalogo(filtrosAplicados, emFixture, setErroCatalogo);
+  const gestao = useGestao({
+    usuario,
+    deveCarregar: rota.pagina === 'gestao' && sessaoPronta,
+    emFixture,
+    aoRevalidarUsuario: setUsuario,
+    atualizarDadosSimulados: setDadosSimulados,
+  });
+  const limparGestao = gestao.limpar;
 
   useEffect(() => {
     if (!import.meta.env.DEV || modoDev === 'demo') return undefined;
@@ -167,8 +157,7 @@ export function App() {
     registrarTratadorSessaoExpirada(() => {
       if (emFixture || !usuarioRef.current) return;
       setUsuario(null);
-      setDadosGestao(vazio);
-      setGestaoCarregada(false);
+      limparGestao();
       setAvisoCatalogo('');
       setAvisoAuth('Sua sessão expirou. Entre novamente para continuar.');
       const atual = rotaTextoRef.current;
@@ -178,7 +167,7 @@ export function App() {
       }
     });
     return () => registrarTratadorSessaoExpirada(null);
-  }, [emFixture, navegar]);
+  }, [emFixture, limparGestao, navegar]);
 
   useEffect(() => {
     const aoPop = () => {
@@ -236,50 +225,6 @@ export function App() {
     }
   }, [carregarCatalogo, emFixture, rota.pagina, sessaoPronta, usuario]);
 
-  const carregarGestao = useCallback(async () => {
-    if (emFixture || !chaveGestao) return;
-    const temMesmoAcesso = () => chaveAcessoGestao(usuarioRef.current) === chaveGestao;
-    setErroGestao('');
-    setCarregandoGestao(true);
-    try {
-      const [organizacoes, formacoes, turmas] = await Promise.all([
-        api<Organizacao[]>('organizacoes'),
-        api<Formacao[]>('formacoes'),
-        api<Turma[]>('turmas'),
-      ]);
-      if (temMesmoAcesso()) {
-        setDadosGestao({ organizacoes, formacoes, turmas });
-        setGestaoCarregada(true);
-      }
-    } catch (erro) {
-      if (temMesmoAcesso()) {
-        setErroGestao(extrairMensagemErro(erro));
-      }
-    } finally {
-      if (temMesmoAcesso()) {
-        setCarregandoGestao(false);
-      }
-    }
-  }, [emFixture, chaveGestao]);
-
-  const atualizarListaGestaoApenasGet = useCallback(async () => {
-    if (emFixture || !chaveGestao) return;
-    const [organizacoes, formacoes, turmas] = await Promise.all([
-      api<Organizacao[]>('organizacoes'),
-      api<Formacao[]>('formacoes'),
-      api<Turma[]>('turmas'),
-    ]);
-    if (chaveAcessoGestao(usuarioRef.current) === chaveGestao) {
-      setDadosGestao({ organizacoes, formacoes, turmas });
-    }
-  }, [emFixture, chaveGestao]);
-
-  useEffect(() => {
-    if (rota.pagina === 'gestao' && sessaoPronta && !emFixture) {
-      void carregarGestao();
-    }
-  }, [carregarGestao, emFixture, rota.pagina, sessaoPronta]);
-
   useEffect(() => {
     const titulos: Record<PaginaRota, string> = {
       catalogo: 'Ponte de Aprendizagem — Catálogo de formações gratuitas',
@@ -311,7 +256,7 @@ export function App() {
     history.replaceState(null, '', proximoUrl);
     setRotaTexto(proximoUrl);
     if (proximo === 'demo') {
-      setDadosSimulados(vazio);
+      setDadosSimulados(DADOS_GESTAO_VAZIOS);
     }
   }
 
@@ -333,7 +278,7 @@ export function App() {
   async function sair(): Promise<void> {
     await api<void>('auth/logout', { metodo: 'POST' }).catch(() => null);
     setUsuario(null);
-    setDadosGestao(vazio);
+    limparGestao();
     setAvisoCatalogo('');
     if (rota.pagina === 'gestao' || rota.pagina === 'inscricoes') {
       navegar('/');
@@ -354,162 +299,6 @@ export function App() {
       return null;
     } finally {
       setOcupadoInscricaoId(null);
-    }
-  }
-
-  const sincronizarAposProibido = useCallback(async () => {
-    const anterior = usuarioRef.current;
-    if (emFixture || !anterior) return;
-    try {
-      const res = await api<RespostaAuthMe>('auth/me');
-      if (usuarioRef.current !== anterior) return;
-      const atualizado = res.autenticado ? res.usuario : null;
-      setUsuario(atualizado);
-      if (chaveAcessoGestao(atualizado) !== chaveAcessoGestao(anterior)) {
-        setDadosGestao(vazio);
-      } else if (atualizado?.organizacaoStatus) {
-        const { organizacaoId, organizacaoStatus } = atualizado;
-        setDadosGestao(atual => {
-          const mudou = atual.organizacoes.some(org => org.id === organizacaoId && org.status !== organizacaoStatus);
-          if (!mudou) return atual;
-          return {
-            ...atual,
-            organizacoes: atual.organizacoes.map(org => (
-              org.id === organizacaoId ? { ...org, status: organizacaoStatus } : org
-            )),
-          };
-        });
-      }
-    } catch {
-      // Preserva a mensagem original de 403 se a sincronização falhar.
-    }
-  }, [emFixture]);
-
-  async function salvar(recurso: RecursoGestao, item: ValoresPayload, id?: number): Promise<ResultadoMutacao> {
-    if (emFixture) {
-      setDadosSimulados(atual => {
-        const lista = atual[recurso] as RegistroGestao[];
-        const proximoId = id ?? (lista.reduce((m, l) => Math.max(m, l.id), 0) + 1);
-        const salvo = { ...item, id: proximoId } as unknown as RegistroGestao;
-        return {
-          ...atual,
-          [recurso]: id ? lista.map(linha => (linha.id === id ? salvo : linha)) : [...lista, salvo],
-        };
-      });
-      return { sincronizado: true };
-    }
-
-    try {
-      if (id !== undefined) {
-        await api<void>(`${recurso}/${id}`, { metodo: 'PUT', dados: item });
-        setDadosGestao(atual => ({
-          ...atual,
-          [recurso]: (atual[recurso] as RegistroGestao[]).map(linha => (
-            linha.id === id ? ({ ...linha, ...item, id } as RegistroGestao) : linha
-          )),
-        }));
-        try {
-          const atualizado = await api<RegistroGestao>(`${recurso}/${id}`);
-          setDadosGestao(atual => ({
-            ...atual,
-            [recurso]: (atual[recurso] as RegistroGestao[]).map(linha => (
-              linha.id === id ? atualizado : linha
-            )),
-          }));
-          return { sincronizado: true };
-        } catch {
-          return { sincronizado: false };
-        }
-      }
-
-      const criado = await api<RegistroGestao>(recurso, { metodo: 'POST', dados: item });
-      setDadosGestao(atual => ({
-        ...atual,
-        [recurso]: [...(atual[recurso] as RegistroGestao[]), criado],
-      }));
-      try {
-        const lista = await api<RegistroGestao[]>(recurso);
-        setDadosGestao(atual => ({
-          ...atual,
-          [recurso]: lista,
-        }));
-        return { sincronizado: true };
-      } catch {
-        return { sincronizado: false };
-      }
-    } catch (erro) {
-      if (erro instanceof ErroApi && erro.status === 403) void sincronizarAposProibido();
-      throw erro;
-    }
-  }
-
-  async function excluir(recurso: RecursoGestao, id: number): Promise<ResultadoMutacao> {
-    if (emFixture) {
-      setDadosSimulados(atual => ({
-        ...atual,
-        [recurso]: (atual[recurso] as RegistroGestao[]).filter(linha => linha.id !== id),
-      }));
-      return { sincronizado: true };
-    }
-    try {
-      await api<void>(`${recurso}/${id}`, { metodo: 'DELETE' });
-      setDadosGestao(atual => ({
-        ...atual,
-        [recurso]: (atual[recurso] as RegistroGestao[]).filter(linha => linha.id !== id),
-      }));
-      try {
-        const lista = await api<RegistroGestao[]>(recurso);
-        setDadosGestao(atual => ({
-          ...atual,
-          [recurso]: lista,
-        }));
-        return { sincronizado: true };
-      } catch {
-        return { sincronizado: false };
-      }
-    } catch (erro) {
-      if (erro instanceof ErroApi && erro.status === 403) void sincronizarAposProibido();
-      throw erro;
-    }
-  }
-
-  async function alterarStatusOrganizacao(id: number, status: StatusOrganizacao): Promise<ResultadoMutacao> {
-    if (emFixture) {
-      setDadosSimulados(atual => ({
-        ...atual,
-        organizacoes: atual.organizacoes.map(o => (o.id === id ? { ...o, status } : o)),
-      }));
-      return { sincronizado: true };
-    }
-    try {
-      await api<void>(`organizacoes/${id}/status`, { metodo: 'PATCH', dados: { status } });
-      setDadosGestao(atual => ({
-        ...atual,
-        organizacoes: atual.organizacoes.map(o => (o.id === id ? { ...o, status } : o)),
-      }));
-      try {
-        const lista = await api<Organizacao[]>('organizacoes');
-        setDadosGestao(atual => ({
-          ...atual,
-          organizacoes: lista,
-        }));
-        return { sincronizado: true };
-      } catch {
-        return { sincronizado: false };
-      }
-    } catch (erro) {
-      if (erro instanceof ErroApi && erro.status === 403) void sincronizarAposProibido();
-      throw erro;
-    }
-  }
-
-  async function carregarInscritos(turmaId: number): Promise<InscritoTurma[]> {
-    if (emFixture) return [];
-    try {
-      return await api<InscritoTurma[]>(`turmas/${turmaId}/inscricoes`);
-    } catch (erro) {
-      if (erro instanceof ErroApi && erro.status === 403) void sincronizarAposProibido();
-      throw erro;
     }
   }
 
@@ -667,10 +456,10 @@ export function App() {
           <Gestao
             dados={dadosSimulados}
             usuario={{ id: 0, papel: 'ADMIN', nome: 'Demo Dev', organizacaoId: null }}
-            salvar={salvar}
-            excluir={excluir}
-            alterarStatusOrganizacao={alterarStatusOrganizacao}
-            carregarInscritos={carregarInscritos}
+            salvar={gestao.salvar}
+            excluir={gestao.excluir}
+            alterarStatusOrganizacao={gestao.alterarStatusOrganizacao}
+            carregarInscritos={gestao.carregarInscritos}
           />
         );
       }
@@ -689,26 +478,26 @@ export function App() {
           </section>
         );
       }
-      if (carregandoGestao || (!gestaoCarregada && !erroGestao)) {
+      if (gestao.carregando || (!gestao.carregada && !gestao.erro)) {
         return <p className="limite aviso" role="status">Carregando painel de gestão…</p>;
       }
-      if (erroGestao) {
+      if (gestao.erro) {
         return (
           <div className="limite aviso erro" role="alert">
-            {erroGestao} <button type="button" onClick={() => void carregarGestao()}>Tentar novamente</button>
+            {gestao.erro} <button type="button" onClick={() => void gestao.carregar()}>Tentar novamente</button>
           </div>
         );
       }
       return (
         <Gestao
-          key={chaveGestao}
-          dados={dadosGestao}
+          key={gestao.chave}
+          dados={gestao.dados}
           usuario={usuario}
-          salvar={salvar}
-          excluir={excluir}
-          alterarStatusOrganizacao={alterarStatusOrganizacao}
-          carregarInscritos={carregarInscritos}
-          atualizarLista={atualizarListaGestaoApenasGet}
+          salvar={gestao.salvar}
+          excluir={gestao.excluir}
+          alterarStatusOrganizacao={gestao.alterarStatusOrganizacao}
+          carregarInscritos={gestao.carregarInscritos}
+          atualizarLista={gestao.atualizarLista}
         />
       );
     }
