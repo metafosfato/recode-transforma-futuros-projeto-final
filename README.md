@@ -65,9 +65,15 @@ Com a stack do `docker compose` em execução em `http://127.0.0.1:4173` (e apó
 node --test testes/catalogo.test.mjs testes/seguranca.test.mjs testes/frontend.test.mjs
 ```
 
-- `testes/catalogo.test.mjs` e `testes/seguranca.test.mjs` exercitam o fluxo HTTP real e a persistência no MySQL através do proxy Nginx (saúde, catálogo sem acentos, RBAC, CRUDs, frações, concorrência e rate limit), usando registros temporários próprios imunes à expiração de datas da `V4`.
+- `testes/catalogo.test.mjs` e `testes/seguranca.test.mjs` exercitam o HTTP real via Nginx e MySQL em cenários separados de catálogo, CRUDs, inscrições, permissões, moderação e concorrência. Cada cenário prepara os próprios registros temporários quando precisa deles. Rode as suítes com o banco local de demonstração.
 - `Vitest` (`cd frontend && npm test`) valida componentes React, máquina de estados (`gestaoReducer`), paginação/filtros e comportamento do cliente HTTP em TypeScript.
 - `testes/frontend.test.mjs` valida guardrails estáticos no código-fonte e no bundle de produção (CSS mobile-native, tokens WCAG, fontes locais, `Intl.Segmenter`, remoção de fixtures dev-only).
+
+Para executar apenas os cenários de última vaga, filtre pelo nome:
+
+```sh
+node --test --test-name-pattern='última vaga' testes/catalogo.test.mjs testes/seguranca.test.mjs
+```
 
 ## API no Postman
 
