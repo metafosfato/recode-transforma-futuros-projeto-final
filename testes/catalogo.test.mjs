@@ -149,6 +149,18 @@ test('catálogo público, RBAC por papel, três CRUDs e inscrição transacional
     const { dados: depoisAprovar } = await anonimo.chamar('catalogo?size=100', 200);
     assert.equal(depoisAprovar.itens.some(item => item.id === turmaId), true);
 
+    const { dados: porArea } = await anonimo.chamar('catalogo?area=Tecnologia&size=100', 200);
+    assert.ok(porArea.itens.some(item => item.id === turmaId));
+    assert.ok(porArea.itens.every(item => item.area === 'Tecnologia'));
+
+    const { dados: porModalidade } = await anonimo.chamar('catalogo?modalidade=hibrida&size=100', 200);
+    assert.ok(porModalidade.itens.some(item => item.id === turmaId));
+    assert.ok(porModalidade.itens.every(item => item.modalidade === 'HIBRIDA'));
+
+    const { dados: porAmbos } = await anonimo.chamar('catalogo?area=Tecnologia&modalidade=HIBRIDA&size=100', 200);
+    assert.ok(porAmbos.itens.some(item => item.id === turmaId));
+    assert.ok(porAmbos.itens.every(item => item.area === 'Tecnologia' && item.modalidade === 'HIBRIDA'));
+
     // 5. Login ALUNO, inscrição na última vaga, lotação, visualização pelo admin e cancelamento
     const { dados: loginAluno } = await aluno.chamar('auth/login', 200, 'POST', {
       email: 'aluno@ponte.local',

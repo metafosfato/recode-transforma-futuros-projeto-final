@@ -148,7 +148,7 @@ public class CatalogoPublicoController {
                   ON minha.turma_id = t.id
                  AND minha.usuario_id = :usuarioId
                  AND minha.status = 'CONFIRMADA'
-                """ + where + """
+                """ + where + "\n" + """
                 ORDER BY t.inicio ASC, t.id ASC
                 LIMIT :limit OFFSET :offset
                 """)
