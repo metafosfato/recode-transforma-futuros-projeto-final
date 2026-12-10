@@ -6,8 +6,12 @@ import '@fontsource/dm-sans/500.css';
 import '@fontsource/dm-sans/700.css';
 import './app/styles/tokens.css';
 import './app/styles/base.css';
-import './app/styles/catalogo.css';
-import './app/styles/gestao.css';
+import './shared/ui/destaque.css';
+import './features/erros/pagina-404.css';
+import './shared/ui/cartoes.css';
+import './features/catalogo/catalogo.css';
+import './shared/ui/painel.css';
+import './features/gestao/gestao.css';
 import './features/auth/auth.css';
 
 import { createRoot } from 'react-dom/client';

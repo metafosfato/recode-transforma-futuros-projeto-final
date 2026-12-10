@@ -1,0 +1,201 @@
+.destaque-acoes {
+  margin-top: 1.5rem;
+}
+
+.destaque-indicadores {
+  margin: 1.55rem 0 0;
+  padding-top: 1.1rem;
+  border-top: 1px solid rgba(237, 243, 239, 0.16);
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem 1.75rem;
+}
+
+.destaque-indicadores div {
+  display: flex;
+  align-items: baseline;
+  gap: .4rem;
+}
+
+.destaque-indicadores dd {
+  margin: 0;
+  font: 700 1.25rem/1 var(--titulos);
+  font-variant-numeric: tabular-nums;
+  color: var(--amarelo);
+}
+
+.destaque-indicadores dt {
+  font-size: .88rem;
+  color: #d5e4dc;
+}
+
+.destaque-selo-fixo {
+  margin: 1.45rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(237, 243, 239, 0.16);
+  font-size: .88rem;
+  color: #d5e4dc;
+}
+
+.ofertas { margin-top: 3.5rem; scroll-margin-top: 1.25rem; }
+
+.trilhas-home { margin-top: 3rem; }
+
+.grade-trilhas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.cartao-trilha {
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  padding: 1.35rem;
+  display: grid;
+  gap: .95rem;
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cartao-trilha h3 {
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+
+.passos-trilha {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: .8rem;
+  counter-reset: passo;
+}
+
+.passos-trilha li {
+  counter-increment: passo;
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: .7rem;
+  align-items: start;
+  font-size: .94rem;
+  color: var(--suave);
+}
+
+.passos-trilha li::before {
+  content: counter(passo);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: .4rem;
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  color: var(--tinta);
+  font: 700 .84rem/1 var(--titulos);
+  font-variant-numeric: tabular-nums;
+  margin-top: .1rem;
+}
+
+.passos-trilha strong {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.chamada-ods {
+  margin-top: 3.5rem;
+  padding: clamp(1.35rem, 3.2vw, 2.1rem);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1.25rem 2rem;
+}
+
+.chamada-ods-texto {
+  max-width: 54ch;
+  display: grid;
+  gap: .5rem;
+  min-width: 0;
+}
+
+.chamada-ods h2 {
+  font-size: clamp(1.45rem, 3vw, 2rem);
+  letter-spacing: -0.02em;
+}
+
+.chamada-ods p {
+  margin: 0;
+  color: var(--suave);
+}
+
+.filtros {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(10rem, .75fr) minmax(10rem, .75fr) auto;
+  align-items: end;
+  gap: 1rem;
+  margin-bottom: 1.35rem;
+}
+
+.campo-filtro { display: grid; gap: .38rem; min-width: 0; }
+.botao-limpar { white-space: nowrap; }
+
+.cartao-descricao {
+  color: var(--suave);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cartao-descricao.expandida { white-space: pre-line; }
+
+.botao-leitura {
+  align-self: flex-start;
+  min-height: 2.75rem;
+  padding: .35rem .75rem;
+  font-size: .88rem;
+  background: transparent;
+}
+
+.link-titulo {
+  text-decoration: none;
+}
+
+.detalhe-topo {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+}
+
+.detalhe-cartao {
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.detalhe-cartao h1 {
+  font-size: clamp(1.9rem, 4.5vw, 2.85rem);
+  letter-spacing: -0.025em;
+}
+
+@media (max-width: 56rem) {
+  .filtros { grid-template-columns: 1fr 1fr; }
+  .filtros .campo-filtro:first-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 47rem) {
+  .ofertas, .trilhas-home, .chamada-ods { margin-top: 1.9rem; padding-top: 0; }
+  .grade-trilhas { grid-template-columns: 1fr; }
+  .filtros { grid-template-columns: 1fr; }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link-titulo:hover {
+    text-decoration: underline;
+    color: var(--verde);
+  }
+}

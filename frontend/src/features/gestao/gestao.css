@@ -1,39 +1,4 @@
-.gestao { padding-top: 2.8rem; }
-
-.gestao-intro {
-  background: var(--superficie);
-  border: 1px solid var(--borda);
-  border-radius: 0.75rem;
-  padding: 1.25rem 1.35rem;
-  margin-bottom: 1.65rem;
-}
-
-.gestao h1 {
-  font-size: clamp(2.15rem, 5.5vw, 4rem);
-  letter-spacing: -0.03em;
-  margin-bottom: .45rem;
-}
-
-.gestao-intro p { color: var(--suave); max-width: 52ch; }
 .gestao-ajuda { margin-top: .5rem; font-size: .94rem; }
-
-.navegar-recursos {
-  display: flex;
-  gap: .6rem;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--borda);
-  margin-bottom: 1.5rem;
-  padding-bottom: .85rem;
-}
-
-.navegar-recursos button { min-height: 2.75rem; }
-
-.navegar-recursos button[aria-selected='true'],
-.navegar-recursos button[aria-pressed='true'] {
-  background: var(--verde);
-  color: var(--primario-texto);
-  border-color: var(--verde);
-}
 
 .contador-aba {
   display: inline-flex;
@@ -173,8 +138,6 @@ td.acoes button + button { margin-inline-start: .45rem; }
 }
 
 @media (max-width: 47rem) {
-  .gestao { margin-top: 1.9rem; padding-top: 0; }
-
   .tabela { border: 0; background: transparent; overflow-x: visible; }
   .tabela table,
   .tabela thead,

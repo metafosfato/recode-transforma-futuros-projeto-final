@@ -5,13 +5,9 @@ import { test } from 'node:test';
 
 const raiz = path.resolve(import.meta.dirname, '..');
 const src = path.join(raiz, 'frontend/src');
-const cssArquivos = [
-  'app/styles/tokens.css',
-  'app/styles/base.css',
-  'app/styles/catalogo.css',
-  'app/styles/gestao.css',
-  'features/auth/auth.css',
-];
+const mainFonte = fs.readFileSync(path.join(src, 'main.tsx'), 'utf8');
+const cssArquivos = [...mainFonte.matchAll(/^import ['"]\.\/([^'"]+\.css)['"];$/gm)]
+  .map(([, nome]) => nome);
 const cssPorArquivo = Object.fromEntries(
   cssArquivos.map(nome => [nome, fs.readFileSync(path.join(src, nome), 'utf8')]),
 );
@@ -31,7 +27,6 @@ const gestaoReducerFonte = fs.readFileSync(path.join(raiz, 'frontend/src/feature
 const estrategiasFonte = fs.readFileSync(path.join(raiz, 'frontend/src/features/gestao/estrategiasCampo.tsx'), 'utf8');
 const appFonte = fs.readFileSync(path.join(src, 'app/App.tsx'), 'utf8');
 const rotasFonte = fs.readFileSync(path.join(src, 'app/rotas.ts'), 'utf8');
-const mainFonte = fs.readFileSync(path.join(raiz, 'frontend/src/main.tsx'), 'utf8');
 const pagina404Fonte = fs.readFileSync(path.join(raiz, 'frontend/src/features/erros/PaginaNaoEncontrada.tsx'), 'utf8');
 
 function listarArquivosTs(dir) {
