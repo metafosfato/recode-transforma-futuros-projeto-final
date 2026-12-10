@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.function.Function;
 
 public class RevalidacaoSessaoFilter extends OncePerRequestFilter {
-    static final String ATTR_ORG_STATUS = RevalidacaoSessaoFilter.class.getName() + ".ORG_STATUS";
+    public static final String ATTR_ORG_STATUS = "br.com.ponte.seguranca.RevalidacaoSessaoFilter.ORG_STATUS";
 
     private static final RowMapper<EstadoUsuario> ESTADO_MAPPER = (rs, rowNum) -> new EstadoUsuario(
             rs.getLong("id"),
@@ -65,11 +65,6 @@ public class RevalidacaoSessaoFilter extends OncePerRequestFilter {
             SecurityContextRepository contextRepo
     ) {
         return new RevalidacaoSessaoFilter(buscadorUsuario, contextRepo);
-    }
-
-    public static String statusOrganizacao(HttpServletRequest request) {
-        Object valor = request != null ? request.getAttribute(ATTR_ORG_STATUS) : null;
-        return valor instanceof String texto ? texto : null;
     }
 
     @Override

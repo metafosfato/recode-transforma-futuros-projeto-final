@@ -61,11 +61,12 @@ public class OrganizacaoRepository {
                 .optional();
     }
 
-    public Optional<String> buscarStatusTexto(long id) {
+    public Optional<StatusOrganizacao> buscarStatus(long id) {
         return jdbc.sql("SELECT status FROM organizacoes WHERE id = :id")
                 .param("id", id)
                 .query(String.class)
-                .optional();
+                .optional()
+                .map(StatusOrganizacao::valueOf);
     }
 
     public long inserir(SalvarOrganizacaoCommand cmd, StatusOrganizacao status) {

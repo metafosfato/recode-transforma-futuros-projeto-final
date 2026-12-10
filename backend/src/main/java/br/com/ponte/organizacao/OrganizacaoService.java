@@ -4,9 +4,7 @@ import br.com.ponte.compartilhado.ErroCampoException;
 import br.com.ponte.organizacao.dto.AlterarStatusOrganizacaoCommand;
 import br.com.ponte.organizacao.dto.OrganizacaoResponse;
 import br.com.ponte.organizacao.dto.SalvarOrganizacaoCommand;
-import br.com.ponte.seguranca.RevalidacaoSessaoFilter;
 import br.com.ponte.seguranca.UsuarioAutenticado;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,9 +21,11 @@ public class OrganizacaoService {
     private static final String EMAIL_EM_USO = "Este e-mail já está em uso.";
 
     private final OrganizacaoRepository repository;
+    private final ConsultaStatusOrganizacao consultaStatus;
 
-    public OrganizacaoService(OrganizacaoRepository repository) {
+    public OrganizacaoService(OrganizacaoRepository repository, ConsultaStatusOrganizacao consultaStatus) {
         this.repository = repository;
+        this.consultaStatus = consultaStatus;
     }
 
     public List<OrganizacaoResponse> listar(UsuarioAutenticado usuario) {
@@ -92,15 +92,8 @@ public class OrganizacaoService {
         }
     }
 
-    public void exigirAtivaParaEscrita(UsuarioAutenticado usuario, HttpServletRequest request) {
-        if (usuario.papel() != UsuarioAutenticado.Papel.ORGANIZACAO) {
-            return;
-        }
-        String status = RevalidacaoSessaoFilter.statusOrganizacao(request);
-        if (status == null && usuario.organizacaoId() != null) {
-            status = repository.buscarStatusTexto(usuario.organizacaoId()).orElse(null);
-        }
-        if ("SUSPENSA".equals(status)) {
+    public void exigirAtivaParaEscrita(UsuarioAutenticado usuario, StatusOrganizacao statusRevalidado) {
+        if (consultaStatus.estaSuspensa(usuario, statusRevalidado)) {
             throw proibido(ORGANIZACAO_SOMENTE_LEITURA);
         }
     }

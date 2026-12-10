@@ -3,8 +3,8 @@ package br.com.ponte.inscricao;
 import br.com.ponte.inscricao.dto.InscricaoCriadaResponse;
 import br.com.ponte.inscricao.dto.InscritoTurmaResponse;
 import br.com.ponte.inscricao.dto.MinhaInscricaoResponse;
+import br.com.ponte.organizacao.StatusOrganizacao;
 import br.com.ponte.seguranca.AutenticacaoContexto;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -12,12 +12,15 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
 import java.util.List;
+
+import static br.com.ponte.seguranca.RevalidacaoSessaoFilter.ATTR_ORG_STATUS;
 
 @RestController
 @RequestMapping("/api")
@@ -49,8 +52,8 @@ public class InscricaoController {
     List<InscritoTurmaResponse> inscritosDaTurma(
             @PathVariable long turmaId,
             Authentication auth,
-            HttpServletRequest request
+            @RequestAttribute(name = ATTR_ORG_STATUS, required = false) StatusOrganizacao statusRevalidado
     ) {
-        return service.inscritosDaTurma(turmaId, AutenticacaoContexto.exigirUsuario(auth), request);
+        return service.inscritosDaTurma(turmaId, AutenticacaoContexto.exigirUsuario(auth), statusRevalidado);
     }
 }

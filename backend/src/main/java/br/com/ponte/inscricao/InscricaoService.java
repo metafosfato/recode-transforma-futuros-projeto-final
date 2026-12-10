@@ -5,10 +5,9 @@ import br.com.ponte.inscricao.InscricaoRepository.TurmaBloqueio;
 import br.com.ponte.inscricao.dto.InscricaoCriadaResponse;
 import br.com.ponte.inscricao.dto.InscritoTurmaResponse;
 import br.com.ponte.inscricao.dto.MinhaInscricaoResponse;
-import br.com.ponte.organizacao.OrganizacaoRepository;
-import br.com.ponte.seguranca.RevalidacaoSessaoFilter;
+import br.com.ponte.organizacao.ConsultaStatusOrganizacao;
+import br.com.ponte.organizacao.StatusOrganizacao;
 import br.com.ponte.seguranca.UsuarioAutenticado;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,16 +20,16 @@ import java.util.List;
 @Service
 public class InscricaoService {
     private final InscricaoRepository repository;
-    private final OrganizacaoRepository organizacaoRepository;
+    private final ConsultaStatusOrganizacao consultaStatus;
     private final Clock clock;
 
     public InscricaoService(
             InscricaoRepository repository,
-            OrganizacaoRepository organizacaoRepository,
+            ConsultaStatusOrganizacao consultaStatus,
             Clock clock
     ) {
         this.repository = repository;
-        this.organizacaoRepository = organizacaoRepository;
+        this.consultaStatus = consultaStatus;
         this.clock = clock;
     }
 
@@ -107,19 +106,13 @@ public class InscricaoService {
     public List<InscritoTurmaResponse> inscritosDaTurma(
             long turmaId,
             UsuarioAutenticado usuario,
-            HttpServletRequest request
+            StatusOrganizacao statusRevalidado
     ) {
-        if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
-            String orgStatus = RevalidacaoSessaoFilter.statusOrganizacao(request);
-            if (orgStatus == null && usuario.organizacaoId() != null) {
-                orgStatus = organizacaoRepository.buscarStatusTexto(usuario.organizacaoId()).orElse(null);
-            }
-            if ("SUSPENSA".equals(orgStatus)) {
-                throw new ResponseStatusException(
-                        HttpStatus.FORBIDDEN,
-                        "Organizações suspensas não podem consultar a lista de inscritos."
-                );
-            }
+        if (consultaStatus.estaSuspensa(usuario, statusRevalidado)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Organizações suspensas não podem consultar a lista de inscritos."
+            );
         }
         long dono = repository.buscarDonoDaTurma(turmaId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Turma não encontrada."));

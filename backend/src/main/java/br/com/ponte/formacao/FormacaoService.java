@@ -3,8 +3,8 @@ package br.com.ponte.formacao;
 import br.com.ponte.formacao.dto.FormacaoResponse;
 import br.com.ponte.formacao.dto.SalvarFormacaoCommand;
 import br.com.ponte.organizacao.OrganizacaoService;
+import br.com.ponte.organizacao.StatusOrganizacao;
 import br.com.ponte.seguranca.UsuarioAutenticado;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,13 +43,13 @@ public class FormacaoService {
     public FormacaoResponse criar(
             SalvarFormacaoCommand cmd,
             UsuarioAutenticado usuario,
-            HttpServletRequest request
+            StatusOrganizacao statusRevalidado
     ) {
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO
                 && !cmd.organizacaoId().equals(usuario.organizacaoId())) {
             throw proibido("Você só pode criar formações para a sua organização.");
         }
-        organizacaoService.exigirAtivaParaEscrita(usuario, request);
+        organizacaoService.exigirAtivaParaEscrita(usuario, statusRevalidado);
         long id = repository.inserir(cmd);
         return repository.buscarPorId(id).orElseThrow(FormacaoService::ausente);
     }
@@ -59,7 +59,7 @@ public class FormacaoService {
             long id,
             SalvarFormacaoCommand cmd,
             UsuarioAutenticado usuario,
-            HttpServletRequest request
+            StatusOrganizacao statusRevalidado
     ) {
         long donoAtual = repository.buscarOrganizacaoIdParaAtualizacao(id)
                 .orElseThrow(FormacaoService::ausente);
@@ -69,21 +69,21 @@ public class FormacaoService {
                 throw proibido("Você só pode alterar formações da sua organização.");
             }
         }
-        organizacaoService.exigirAtivaParaEscrita(usuario, request);
+        organizacaoService.exigirAtivaParaEscrita(usuario, statusRevalidado);
         if (repository.atualizar(id, cmd) == 0) {
             throw ausente();
         }
     }
 
     @Transactional
-    public void excluir(long id, UsuarioAutenticado usuario, HttpServletRequest request) {
+    public void excluir(long id, UsuarioAutenticado usuario, StatusOrganizacao statusRevalidado) {
         long donoAtual = repository.buscarOrganizacaoIdParaAtualizacao(id)
                 .orElseThrow(FormacaoService::ausente);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO
                 && !Long.valueOf(donoAtual).equals(usuario.organizacaoId())) {
             throw proibido("Você só pode excluir formações da sua organização.");
         }
-        organizacaoService.exigirAtivaParaEscrita(usuario, request);
+        organizacaoService.exigirAtivaParaEscrita(usuario, statusRevalidado);
         if (repository.excluir(id) == 0) {
             throw ausente();
         }

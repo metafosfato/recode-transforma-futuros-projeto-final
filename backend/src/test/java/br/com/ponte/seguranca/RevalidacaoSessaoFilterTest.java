@@ -67,7 +67,7 @@ class RevalidacaoSessaoFilterTest {
         var res = new MockHttpServletResponse();
         filtro.doFilter(req, res, new MockFilterChain());
 
-        assertEquals("SUSPENSA", RevalidacaoSessaoFilter.statusOrganizacao(req));
+        assertEquals("SUSPENSA", req.getAttribute(RevalidacaoSessaoFilter.ATTR_ORG_STATUS));
         assertNotNull(SecurityContextHolder.getContext().getAuthentication());
         verify(repo, never()).saveContext(any(), any(), any());
     }

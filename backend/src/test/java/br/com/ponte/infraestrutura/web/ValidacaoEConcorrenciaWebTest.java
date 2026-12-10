@@ -12,9 +12,11 @@ import br.com.ponte.inscricao.InscricaoRepository;
 import br.com.ponte.inscricao.InscricaoRepository.InscricaoExistente;
 import br.com.ponte.inscricao.InscricaoRepository.TurmaBloqueio;
 import br.com.ponte.inscricao.InscricaoService;
+import br.com.ponte.organizacao.ConsultaStatusOrganizacao;
 import br.com.ponte.organizacao.OrganizacaoController;
 import br.com.ponte.organizacao.OrganizacaoRepository;
 import br.com.ponte.organizacao.OrganizacaoService;
+import br.com.ponte.organizacao.StatusOrganizacao;
 import br.com.ponte.seguranca.UsuarioAutenticado;
 import br.com.ponte.turma.StatusTurma;
 import br.com.ponte.turma.TurmaController;
@@ -23,6 +25,8 @@ import br.com.ponte.turma.TurmaRepository.TurmaEdicao;
 import br.com.ponte.turma.TurmaService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -48,11 +52,14 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
+import static br.com.ponte.seguranca.RevalidacaoSessaoFilter.ATTR_ORG_STATUS;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -84,10 +91,11 @@ class ValidacaoEConcorrenciaWebTest {
         authRepo = mock(AuthRepository.class);
         limitador = new LimitadorTaxaAuth(CLOCK_FIXO, 1, 30, 10, 900, 1000);
 
-        var orgService = new OrganizacaoService(orgRepo);
+        var consultaStatus = new ConsultaStatusOrganizacao(orgRepo);
+        var orgService = new OrganizacaoService(orgRepo, consultaStatus);
         var formacaoService = new FormacaoService(formacaoRepo, orgService);
         var turmaService = new TurmaService(turmaRepo, formacaoService, orgService);
-        var inscricaoService = new InscricaoService(inscricaoRepo, orgRepo, CLOCK_FIXO);
+        var inscricaoService = new InscricaoService(inscricaoRepo, consultaStatus, CLOCK_FIXO);
         var authService = new AuthService(
                 authRepo,
                 new BCryptPasswordEncoder(),
@@ -130,6 +138,54 @@ class ValidacaoEConcorrenciaWebTest {
         mvc.perform(get("/api/saude"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("UP"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void organizacaoSuspensaPeloStatusRevalidadoOuBancoRespeitaAsRegrasDeAcesso(boolean statusNaRequisicao)
+            throws Exception {
+        var organizacao = auth(2L, UsuarioAutenticado.Papel.ORGANIZACAO, 10L);
+        when(formacaoRepo.buscarOrganizacaoId(1L)).thenReturn(Optional.of(10L));
+        if (!statusNaRequisicao) {
+            when(orgRepo.buscarStatus(10L)).thenReturn(Optional.of(StatusOrganizacao.SUSPENSA));
+        }
+
+        var criarFormacao = post("/api/formacoes")
+                .principal(organizacao)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"organizacaoId":10,"titulo":"Curso Teste","area":"Tecnologia",
+                         "descricao":"Descrição válida.","cargaHoraria":12}
+                        """);
+        var criarTurma = post("/api/turmas")
+                .principal(organizacao)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"formacaoId":1,"inicio":"2030-09-17","horario":"Quartas, 19h",
+                         "modalidade":"ONLINE","vagas":24}
+                        """);
+        var listarInscritos = get("/api/turmas/1/inscricoes").principal(organizacao);
+
+        if (statusNaRequisicao) {
+            criarFormacao.requestAttr(ATTR_ORG_STATUS, "SUSPENSA");
+            criarTurma.requestAttr(ATTR_ORG_STATUS, "SUSPENSA");
+            listarInscritos.requestAttr(ATTR_ORG_STATUS, "SUSPENSA");
+        }
+
+        mvc.perform(criarFormacao)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensagem").value(
+                        "Organizações suspensas ficam em modo somente leitura e não podem alterar cadastros."));
+        mvc.perform(criarTurma)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensagem").value(
+                        "Organizações suspensas ficam em modo somente leitura e não podem alterar cadastros."));
+        mvc.perform(listarInscritos)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.mensagem").value(
+                        "Organizações suspensas não podem consultar a lista de inscritos."));
+
+        verify(orgRepo, times(statusNaRequisicao ? 0 : 3)).buscarStatus(10L);
     }
 
     @Test

@@ -3,11 +3,11 @@ package br.com.ponte.turma;
 import br.com.ponte.compartilhado.ErroCampoException;
 import br.com.ponte.formacao.FormacaoService;
 import br.com.ponte.organizacao.OrganizacaoService;
+import br.com.ponte.organizacao.StatusOrganizacao;
 import br.com.ponte.seguranca.UsuarioAutenticado;
 import br.com.ponte.turma.TurmaRepository.TurmaEdicao;
 import br.com.ponte.turma.dto.SalvarTurmaCommand;
 import br.com.ponte.turma.dto.TurmaResponse;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,12 +52,12 @@ public class TurmaService {
     public TurmaResponse criar(
             SalvarTurmaCommand cmd,
             UsuarioAutenticado usuario,
-            HttpServletRequest request
+            StatusOrganizacao statusRevalidado
     ) {
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
             formacaoService.exigirDonoFormacao(cmd.formacaoId(), usuario.organizacaoId());
         }
-        organizacaoService.exigirAtivaParaEscrita(usuario, request);
+        organizacaoService.exigirAtivaParaEscrita(usuario, statusRevalidado);
         validarLocalAula(cmd);
         StatusTurma status = cmd.status() != null ? cmd.status() : StatusTurma.ABERTA;
         long id = repository.inserir(cmd, status);
@@ -69,9 +69,9 @@ public class TurmaService {
             long id,
             SalvarTurmaCommand cmd,
             UsuarioAutenticado usuario,
-            HttpServletRequest request
+            StatusOrganizacao statusRevalidado
     ) {
-        organizacaoService.exigirAtivaParaEscrita(usuario, request);
+        organizacaoService.exigirAtivaParaEscrita(usuario, statusRevalidado);
         // A edição precisa usar a mesma trava da reserva de vagas.
         TurmaEdicao atual = repository.buscarParaEdicaoComTrava(id).orElseThrow(TurmaService::ausente);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
@@ -98,8 +98,8 @@ public class TurmaService {
     }
 
     @Transactional
-    public void excluir(long id, UsuarioAutenticado usuario, HttpServletRequest request) {
-        organizacaoService.exigirAtivaParaEscrita(usuario, request);
+    public void excluir(long id, UsuarioAutenticado usuario, StatusOrganizacao statusRevalidado) {
+        organizacaoService.exigirAtivaParaEscrita(usuario, statusRevalidado);
         long formacaoId = repository.buscarFormacaoIdComTrava(id).orElseThrow(TurmaService::ausente);
         if (usuario.papel() == UsuarioAutenticado.Papel.ORGANIZACAO) {
             formacaoService.exigirDonoFormacao(formacaoId, usuario.organizacaoId());
